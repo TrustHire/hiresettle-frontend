@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { CopyButton } from './CopyButton';
 
@@ -52,19 +52,24 @@ describe('CopyButton', () => {
   });
 
   it('resets copied state after timeout', async () => {
-    const user = userEvent.setup();
-    vi.useFakeTimers();
-    
-    render(<CopyButton value="test-value" />);
-    
-    await user.click(screen.getByRole('button'));
-    
-    vi.advanceTimersByTime(1600);
-    
-    // After timeout, should be back to copy icon
-    expect(screen.getByRole('button', { name: 'Copy value' })).toBeInTheDocument();
-    
-    vi.useRealTimers();
+    // userEvent waits on timers between actions, so it must advance the fake clock
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+
+      render(<CopyButton value="test-value" />);
+
+      await user.click(screen.getByRole('button'));
+
+      act(() => {
+        vi.advanceTimersByTime(1600);
+      });
+
+      // After timeout, should be back to copy icon
+      expect(screen.getByRole('button', { name: 'Copy value' })).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('handles clipboard errors gracefully', async () => {
