@@ -130,4 +130,34 @@ describe('TxProgressModal', () => {
     );
     expect(screen.getByRole('button', { name: /Resume checking/i })).toBeInTheDocument();
   });
+
+  it('keeps the raw contract error in a collapsible details section', () => {
+    render(
+      <TxProgressModal
+        {...defaultProps}
+        steps={makeSteps([{ status: 'error' as const }, {}, {}, {}, {}])}
+        failedStep="simulating"
+        error="Insufficient USDC balance."
+        rawError="Simulation error: HostError: Error(Contract, #10)"
+      />
+    );
+    expect(screen.getByText('Insufficient USDC balance.')).toBeInTheDocument();
+    expect(screen.getByText('Technical details')).toBeInTheDocument();
+    expect(screen.getByText('Simulation error: HostError: Error(Contract, #10)')).toBeInTheDocument();
+  });
+
+  it('shows a wallet account mismatch on the Awaiting signature step', () => {
+    const message = 'Freighter is on account GABCD...WXYZ. Switch back to GEFGH...STUV or sign in again.';
+    render(
+      <TxProgressModal
+        {...defaultProps}
+        steps={makeSteps([{ status: 'done' }, { status: 'error' as const }, {}, {}, {}])}
+        failedStep="awaiting_signature"
+        error={message}
+      />
+    );
+    const step = screen.getByText('Awaiting signature').closest('li');
+    expect(step).toHaveTextContent(message);
+    expect(screen.getAllByText(message)).toHaveLength(1);
+  });
 });

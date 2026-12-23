@@ -43,5 +43,37 @@
       "retentionTimers": { "label": "Minuteurs de rétention", "sub": "Déblocage auto à 30/90 j" },
       "noTrust": { "label": "Aucune confiance requise", "sub": "Le contrat applique les règles" }
     }
+  },
+  "txErrors": {
+    "unknownCode": "Le contrat a rejeté cette transaction (erreur #{code}).",
+    "insufficientBalance": "Solde USDC insuffisant.",
+    "trustlineMissing": "Ce compte n'a pas de ligne de confiance USDC. Ajoutez-en une et réessayez.",
+    "accountMissing": "Ce compte Stellar n'existe pas encore. Alimentez-le et réessayez.",
+    "allowance": "Le contrat n'est pas autorisé à déplacer ces fonds.",
+    "balanceDeauthorized": "Le solde USDC de ce compte est gelé par l'émetteur.",
+    "milestoneLocked": "Cette étape est encore verrouillée. La période de rétention n'est pas écoulée.",
+    "milestoneNotLocked": "Cette étape a déjà été déverrouillée.",
+    "milestoneNotPending": "Une preuve a déjà été soumise pour cette étape.",
+    "milestoneNotDisputed": "Cette étape n'est pas en litige.",
+    "disputeNeedsProof": "Vous ne pouvez contester une étape qu'après la soumission d'une preuve.",
+    "disputeWindowClosed": "Le délai de contestation de cette étape est écoulé.",
+    "previousMilestoneNotComplete": "Terminez d'abord l'étape précédente.",
+    "milestoneOnHold": "Cette étape est en attente.",
+    "invalidMilestone": "Cette étape n'existe pas.",
+    "placementNotConfirmed": "Le placement n'est pas encore confirmé. Annulez plutôt la mission.",
+    "replacementLimitReached": "Aucun autre remplacement n'est autorisé pour cette mission.",
+    "resubmitTooSoon": "Veuillez patienter avant de soumettre à nouveau une preuve.",
+    "percentagesSum": "La somme des pourcentages des étapes doit être égale à 100.",
+    "engagementExists": "Une mission avec cet identifiant existe déjà.",
+    "engagementNotFound": "Cette mission est introuvable sur la chaîne.",
+    "engagementNotActive": "Cette mission n'est plus active.",
+    "paused": "Cette mission est en pause. Réessayez plus tard.",
+    "unauthorized": "Votre compte n'est pas autorisé à effectuer cette action.",
+    "onlyCompany": "Seule l'entreprise peut effectuer cette action.",
+    "onlyCompanyConfirm": "Seule l'entreprise peut confirmer cette étape.",
+    "onlyCompanyDispute": "Seule l'entreprise peut contester cette étape.",
+    "onlyRecruiter": "Seul le recruteur peut soumettre une preuve pour cette étape.",
+    "onlyArbiter": "Seul l'arbitre peut résoudre ce litige.",
+    "walletMismatch": "Freighter est sur le compte {current}. Revenez à {expected} ou reconnectez-vous."
   }
 }
