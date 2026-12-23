@@ -13,7 +13,8 @@ HireSettle uses JWTs for session management. The token is stored in a browser
 cookie named `hiresettle_token`.
 
 **Current implementation:**
-- The cookie is set with `SameSite=Lax` and a `path=/`.
+- The cookie is set with `SameSite=Lax` and a `path=/`, plus `Secure` when the
+  page is served over HTTPS (omitted on `http://localhost` so local dev works).
 - The JWT is readable by JavaScript (not `HttpOnly`) because the Edge middleware
   (`src/middleware.ts`) needs to inspect it for route protection.
 - Token expiry is enforced both client-side (Zustand store rehydration) and
@@ -44,12 +45,15 @@ The middleware runs on the Edge, so it executes before any dynamic rendering.
 
 ## Content Security Policy
 
-The CSP headers are configured in `next.config.js`:
+The CSP is built per request in `src/middleware.ts` (policy in
+`src/lib/security/csp.ts`). The middleware generates a random nonce for each
+request, sets the `Content-Security-Policy` response header, and forwards the
+nonce to the app in the `x-nonce` request header:
 
-```js
+```ts
 const cspHeader = [
   "default-src 'self'",
-  "script-src 'self' 'unsafe-eval' 'unsafe-inline'",   // Required for Soroban SDK
+  `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'`, // + 'unsafe-eval' in development only
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
   "font-src 'self' https://fonts.gstatic.com data:",
   `img-src 'self' data: blob: ${ipfsGateway}`,
@@ -61,16 +65,26 @@ const cspHeader = [
 ].join('; ');
 ```
 
-Additional security headers:
+- Next.js reads the nonce from the request CSP header and adds it to its own
+  framework scripts. `'strict-dynamic'` lets those scripts load further chunks.
+- The inline scripts in `src/app/layout.tsx` (theme bootstrap and service-worker
+  registration) read the nonce with `headers().get('x-nonce')` and pass it as
+  the `nonce` attribute.
+- Production sends neither `'unsafe-inline'` nor `'unsafe-eval'` in
+  `script-src`. `'unsafe-eval'` is added only when `NODE_ENV === 'development'`
+  because Next's dev server (React Refresh) needs it.
+
+Additional security headers (set in `next.config.js`):
 - `X-Frame-Options: DENY` — Prevents embedding in iframes.
 - `X-Content-Type-Options: nosniff` — Prevents MIME-type sniffing.
 - `Referrer-Policy: strict-origin-when-cross-origin` — Limits referrer leakage.
 - `Permissions-Policy` — Disables unused browser features (camera, mic, etc.).
 - `Strict-Transport-Security` — Enforces HTTPS.
 
-**Contributor note:** Do not relax the CSP without understanding the risk. The
-`unsafe-inline` for scripts is required for the Stellar SDK's dynamic code
-generation. If a future SDK version removes this requirement, update the CSP.
+**Contributor note:** Do not relax the CSP without understanding the risk. Never
+add `'unsafe-inline'` or `'unsafe-eval'` to `script-src` in production. Any new
+inline `<script>` must be given the request nonce (`headers().get('x-nonce')`)
+or be moved into a client component or a file served from `'self'`.
 
 ---
 

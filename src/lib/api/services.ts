@@ -26,7 +26,8 @@ const LIST_ALL_PAGE_SIZE = 100;
 export const authApi = {
   getNonce: async (address: string): Promise<string> => {
     const { data } = await apiClient.get<ApiResponse<{ nonce: string }>>(
-      `/auth/nonce?address=${address}`,
+      '/auth/nonce',
+      { params: { address } },
     );
     return data.data.nonce;
   },
