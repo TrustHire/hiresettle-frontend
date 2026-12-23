@@ -7,7 +7,15 @@ import { Providers } from './providers';
 export const metadata: Metadata = {
   title: { default: 'HireSettle', template: '%s | HireSettle' },
   description: 'Milestone-based recruiter fee escrow on Stellar Soroban',
-  icons: { icon: '/favicon.svg' },
+  icons: {
+    icon: [
+      { url: '/favicon.svg', type: 'image/svg+xml' },
+      { url: '/icon-192.png', sizes: '192x192', type: 'image/png' },
+      { url: '/icon-512.png', sizes: '512x512', type: 'image/png' },
+    ],
+    // iOS ignores manifest icons and needs an opaque PNG for the home screen.
+    apple: [{ url: '/apple-touch-icon.png', sizes: '180x180', type: 'image/png' }],
+  },
   manifest: '/manifest.json',
   themeColor: '#0f172a',
 };

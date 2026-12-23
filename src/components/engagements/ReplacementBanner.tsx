@@ -6,6 +6,7 @@ import { toast } from 'sonner';
 import { requestReplacement } from '@/lib/stellar/contract';
 import { useAuthStore } from '@/lib/hooks/use-auth-store';
 import { toReadableError } from '@/lib/utils/toast-error';
+import { useTranslations } from '@/lib/i18n';
 import type { Engagement } from '@/types';
 
 interface Props {
@@ -21,6 +22,7 @@ const explorerUrl = (txHash: string) =>
     : `https://stellar.expert/explorer/testnet/tx/${txHash}`;
 
 export function ReplacementBanner({ engagement, userRole, onUpdate }: Props) {
+  const t = useTranslations();
   const { address } = useAuthStore();
   const [loading, setLoading] = useState(false);
 
@@ -30,10 +32,10 @@ export function ReplacementBanner({ engagement, userRole, onUpdate }: Props) {
     try {
       const txHash = await requestReplacement({ callerAddress: address, engagementId: engagement.id });
       onUpdate();
-      toast.success('Replacement requested', {
-        description: 'The recruiter has been notified to submit proof for the replacement candidate.',
+      toast.success(t('engagement.replacement.toastTitle'), {
+        description: t('engagement.replacement.toastBody'),
         action: {
-          label: 'View on explorer',
+          label: t('engagement.replacement.viewOnExplorer'),
           onClick: () => window.open(explorerUrl(txHash), '_blank'),
         },
       });
@@ -49,13 +51,13 @@ export function ReplacementBanner({ engagement, userRole, onUpdate }: Props) {
       <AlertTriangle className="w-4 h-4 text-amber-500 flex-shrink-0 mt-0.5" />
       <div className="flex-1">
         <p className="text-sm font-medium text-amber-800 mb-1">
-          Replacement candidate requested
+          {t('engagement.replacement.title')}
         </p>
         <p className="text-xs text-amber-700 leading-relaxed">
-          The placed candidate left before the 90-day retention period. The placement milestone has been reset.
+          {t('engagement.replacement.body')}{' '}
           {userRole === 'recruiter'
-            ? ' Submit proof for your replacement candidate when ready.'
-            : ' Waiting for the recruiter to submit proof for a replacement candidate.'}
+            ? t('engagement.replacement.recruiterHint')
+            : t('engagement.replacement.waitingHint')}
         </p>
         {userRole === 'company' && engagement.status === 'Active' && (
           <button
@@ -64,7 +66,7 @@ export function ReplacementBanner({ engagement, userRole, onUpdate }: Props) {
             className="btn-secondary text-xs mt-3"
           >
             {loading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <AlertTriangle className="w-3.5 h-3.5" />}
-            Request replacement
+            {t('engagement.replacement.request')}
           </button>
         )}
       </div>

@@ -18,42 +18,11 @@
 import { createContext, useCallback, useContext, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { setDateLocale, formatDate, timeAgo } from '@/lib/utils';
-import { DEFAULT_LOCALE, LOCALE_COOKIE, type Locale } from './config';
-import en from '@/messages/en.json';
-import es from '@/messages/es.json';
-import fr from '@/messages/fr.json';
+import { LOCALE_COOKIE, type Locale } from './config';
+import { translate, type Vars } from './translate';
 
 export * from './config';
-
-type Messages = typeof en;
-
-const MESSAGES: Record<Locale, Messages> = { en, es, fr };
-
-type Vars = Record<string, string | number>;
-
-function lookup(messages: unknown, key: string): string | undefined {
-  const value = key
-    .split('.')
-    .reduce<unknown>(
-      (node, part) =>
-        node && typeof node === 'object' ? (node as Record<string, unknown>)[part] : undefined,
-      messages,
-    );
-  return typeof value === 'string' ? value : undefined;
-}
-
-function interpolate(template: string, vars?: Vars): string {
-  if (!vars) return template;
-  return template.replace(/\{(\w+)\}/g, (match, name: string) =>
-    name in vars ? String(vars[name]) : match,
-  );
-}
-
-/** Translate `key` for `locale`, falling back to English and then to the key itself. */
-export function translate(locale: Locale, key: string, vars?: Vars): string {
-  const template = lookup(MESSAGES[locale], key) ?? lookup(MESSAGES[DEFAULT_LOCALE], key) ?? key;
-  return interpolate(template, vars);
-}
+export { translate, translatePlural } from './translate';
 
 interface I18nContextValue {
   locale: Locale;
