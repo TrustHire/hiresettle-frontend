@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
+import { buildCsp, generateNonce } from './lib/security/csp';
 
 const PUBLIC_PATHS = ['/auth/login'];
 
@@ -21,10 +22,27 @@ function getJwtExp(token: string): number | null {
 }
 
 export function middleware(request: NextRequest) {
+  // Per-request nonce for the Content Security Policy. Next.js reads the CSP
+  // from the request headers and applies the nonce to its own scripts; the root
+  // layout reads `x-nonce` for the app's inline scripts.
+  const nonce = generateNonce();
+  const csp = buildCsp(nonce);
+
+  const requestHeaders = new Headers(request.headers);
+  requestHeaders.set('x-nonce', nonce);
+  requestHeaders.set('Content-Security-Policy', csp);
+
+  const response = authGate(request, requestHeaders);
+  response.headers.set('Content-Security-Policy', csp);
+  return response;
+}
+
+function authGate(request: NextRequest, requestHeaders: Headers): NextResponse {
   const { pathname } = request.nextUrl;
+  const next = () => NextResponse.next({ request: { headers: requestHeaders } });
 
   // Always allow public paths through
-  if (PUBLIC_PATHS.some((p) => pathname.startsWith(p))) return NextResponse.next();
+  if (PUBLIC_PATHS.some((p) => pathname.startsWith(p))) return next();
 
   const token = request.cookies.get('hiresettle_token')?.value;
 
@@ -52,7 +70,7 @@ export function middleware(request: NextRequest) {
     }
   }
 
-  return NextResponse.next();
+  return next();
 }
 
 export const config = {

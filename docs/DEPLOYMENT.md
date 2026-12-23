@@ -73,8 +73,10 @@ Vercel's frontend project.
 ## Security headers and Content Security Policy
 
 `next.config.js` adds the security headers to all routes, including
-`Content-Security-Policy`, `X-Frame-Options`, `X-Content-Type-Options`,
-`Referrer-Policy`, `Permissions-Policy`, and `Strict-Transport-Security`.
+`X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy`,
+`Permissions-Policy`, and `Strict-Transport-Security`. The
+`Content-Security-Policy` is set per request by `src/middleware.ts` (policy in
+`src/lib/security/csp.ts`) so each response carries a fresh script nonce.
 Vercel's standard Next.js deployment runs these headers from the app; do not
 replace them with a separate platform header rule without checking that the
 result preserves them.
@@ -84,13 +86,14 @@ The CSP's `connect-src` is generated from the **origins** of
 `NEXT_PUBLIC_HORIZON_URL`, `NEXT_PUBLIC_FRIENDBOT_URL`, and
 `NEXT_PUBLIC_IPFS_GATEWAY`. The Friendbot origin is omitted for mainnet.
 If the app needs to connect to another origin, update the policy in
-`next.config.js`, redeploy, and review the new origin before allowing it.
+`src/lib/security/csp.ts`, redeploy, and review the new origin before allowing it.
 
 After deployment, inspect the response headers on the site and representative
 routes. Confirm there is one effective CSP and that it permits the configured
-services while blocking unexpected connections. The current policy allows
-inline scripts and `eval` for the existing app; do not assume it has a strict
-script policy. HSTS is sent by the app, so serve production only over HTTPS.
+services while blocking unexpected connections. In production `script-src`
+allows only `'self'`, the per-request nonce and `'strict-dynamic'` (no
+`'unsafe-inline'` or `'unsafe-eval'`); check the browser console for CSP
+violations after deploying. HSTS is sent by the app, so serve production only over HTTPS.
 The configured HSTS header includes subdomains; ensure every subdomain under
 the production hostname is HTTPS-ready before publishing the site.
 
