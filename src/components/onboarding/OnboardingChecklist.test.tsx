@@ -123,14 +123,14 @@ describe('OnboardingChecklist', () => {
     expect(refetch).toHaveBeenCalled();
   });
 
-  it('shows error message when accountError is present', () {
+  it('shows error message when accountError is present', () => {
     render(
       <OnboardingChecklist
         {...defaultProps}
         setup={makeSetup({ accountError: 'Could not reach Horizon' })}
       />
     );
-    expect(screen.getByText("Couldn't check your account on Horizon.")).toBeInTheDocument();
+    expect(screen.getByText(/Couldn't check your account on Horizon\./)).toBeInTheDocument();
   });
 
   it('shows loading state for pending steps', () => {

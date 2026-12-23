@@ -149,16 +149,23 @@ async function invokeContract(
   const { Transaction } = await import('@stellar/stellar-sdk');
   let response: Awaited<ReturnType<typeof rpc.sendTransaction>>;
   try {
-    response = await rpc.sendTransaction(new Transaction(signedXdr, NETWORK_PASSPHRASE));
+    response = await sendWithRetry(rpc, new Transaction(signedXdr, NETWORK_PASSPHRASE));
   } catch (err: any) {
     notify('submitting', 'error', { error: err?.message ?? 'Submission failed' });
     throw err;
+  }
+  if (response.status === 'TRY_AGAIN_LATER') {
+    // The node never accepted the tx, so there is nothing to poll for
+    const msg = 'The Stellar network is busy and did not accept the transaction. Please try again in a moment.';
+    notify('submitting', 'error', { error: msg });
+    throw new Error(msg);
   }
   if (response.status === 'ERROR') {
     const msg = `Submission error: ${response.errorResult?.toXDR()}`;
     notify('submitting', 'error', { error: msg });
     throw new Error(msg);
   }
+  // PENDING, or DUPLICATE (already in the pool): either way, go on to polling
   notify('submitting', 'done', { txHash: response.hash });
 
   // Steps 4 + 5 — Confirm + Done (delegated to waitForConfirmation)

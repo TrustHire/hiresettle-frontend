@@ -5,11 +5,19 @@ import { buildCsp, generateNonce } from './lib/security/csp';
 const PUBLIC_PATHS = ['/auth/login'];
 
 /**
+ * Static files served from `public/`. They live at the site root (e.g. `/sw.js`),
+ * so they must never be redirected to the login page: the browser needs them
+ * before anyone is signed in (PWA manifest, service worker registration, icons).
+ * Keep in sync with the matcher below.
+ */
+export const PUBLIC_FILES = ['/manifest.json', '/sw.js', '/favicon.svg', '/robots.txt'];
+
+/**
  * Decode the `exp` claim from a JWT without verifying the signature.
  * Safe for edge runtime — uses only built-ins.
  * Returns the expiry timestamp in seconds, or null when it cannot be read.
  */
-function getJwtExp(token: string): number | null {
+export function getJwtExp(token: string): number | null {
   try {
     const parts = token.split('.');
     if (parts.length !== 3) return null;
@@ -74,5 +82,6 @@ function authGate(request: NextRequest, requestHeaders: Headers): NextResponse {
 }
 
 export const config = {
-  matcher: ['/((?!_next/static|_next/image|favicon|public).*)'],
+  // Files in `public/` are served from `/`, so they are excluded by name here.
+  matcher: ['/((?!_next/static|_next/image|favicon|manifest\\.json|sw\\.js|robots\\.txt).*)'],
 };
