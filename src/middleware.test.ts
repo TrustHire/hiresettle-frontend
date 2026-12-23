@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { middleware, getJwtExp } from './middleware';
+import { middleware, getJwtExp, config, PUBLIC_FILES } from './middleware';
 
 // Helper to create mock NextRequest
 function createMockRequest(path: string, cookies: Record<string, string> = {}) {
@@ -108,5 +108,32 @@ describe('middleware', () => {
     const response = middleware(request);
     
     expect(response.status).toBe(307);
+  });
+
+  it.each(['/manifest.json', '/sw.js', '/favicon.svg', '/robots.txt'])(
+    'lets %s through without a session cookie',
+    (path) => {
+      const response = middleware(createMockRequest(path));
+
+      expect(response.status).toBe(200);
+      expect(response.headers.get('location')).toBeNull();
+    },
+  );
+});
+
+describe('middleware matcher', () => {
+  // Next.js anchors the matcher at both ends
+  const matcher = new RegExp(`^${config.matcher[0]}$`);
+
+  it('skips static files served from public/', () => {
+    for (const path of PUBLIC_FILES) {
+      expect(matcher.test(path)).toBe(false);
+    }
+  });
+
+  it('still runs on app routes', () => {
+    expect(matcher.test('/dashboard')).toBe(true);
+    expect(matcher.test('/dashboard/engagements')).toBe(true);
+    expect(matcher.test('/auth/login')).toBe(true);
   });
 });

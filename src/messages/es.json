@@ -43,5 +43,37 @@
       "retentionTimers": { "label": "Temporizadores de retención", "sub": "Desbloqueo automático a 30/90 d" },
       "noTrust": { "label": "Sin necesidad de confianza", "sub": "El contrato hace cumplir las reglas" }
     }
+  },
+  "txErrors": {
+    "unknownCode": "El contrato rechazó esta transacción (error #{code}).",
+    "insufficientBalance": "Saldo de USDC insuficiente.",
+    "trustlineMissing": "Esta cuenta no tiene una línea de confianza de USDC. Añádela e inténtalo de nuevo.",
+    "accountMissing": "Esta cuenta de Stellar aún no existe. Fondéala e inténtalo de nuevo.",
+    "allowance": "El contrato no tiene permiso para mover estos fondos.",
+    "balanceDeauthorized": "El emisor ha congelado el saldo de USDC de esta cuenta.",
+    "milestoneLocked": "Este hito sigue bloqueado. El periodo de retención aún no ha terminado.",
+    "milestoneNotLocked": "Este hito ya se ha desbloqueado.",
+    "milestoneNotPending": "Ya se ha enviado la prueba de este hito.",
+    "milestoneNotDisputed": "Este hito no está en disputa.",
+    "disputeNeedsProof": "Solo puedes disputar un hito después de que se haya enviado la prueba.",
+    "disputeWindowClosed": "El plazo para disputar este hito ha terminado.",
+    "previousMilestoneNotComplete": "Completa primero el hito anterior.",
+    "milestoneOnHold": "Este hito está en espera.",
+    "invalidMilestone": "Este hito no existe.",
+    "placementNotConfirmed": "La colocación aún no está confirmada. Cancela el contrato en su lugar.",
+    "replacementLimitReached": "No se permiten más reemplazos para este contrato.",
+    "resubmitTooSoon": "Espera antes de volver a enviar la prueba.",
+    "percentagesSum": "Los porcentajes de los hitos deben sumar 100.",
+    "engagementExists": "Ya existe un contrato con este ID.",
+    "engagementNotFound": "No se encontró este contrato en la cadena.",
+    "engagementNotActive": "Este contrato ya no está activo.",
+    "paused": "Este contrato está en pausa. Inténtalo más tarde.",
+    "unauthorized": "Tu cuenta no tiene permiso para realizar esta acción.",
+    "onlyCompany": "Solo la empresa puede realizar esta acción.",
+    "onlyCompanyConfirm": "Solo la empresa puede confirmar este hito.",
+    "onlyCompanyDispute": "Solo la empresa puede disputar este hito.",
+    "onlyRecruiter": "Solo el reclutador puede enviar la prueba de este hito.",
+    "onlyArbiter": "Solo el árbitro puede resolver esta disputa.",
+    "walletMismatch": "Freighter está en la cuenta {current}. Vuelve a {expected} o inicia sesión de nuevo."
   }
 }

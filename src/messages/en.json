@@ -43,5 +43,37 @@
       "retentionTimers": { "label": "Retention timers", "sub": "Auto-unlock at 30/90d" },
       "noTrust": { "label": "No trust needed", "sub": "Contract enforces rules" }
     }
+  },
+  "txErrors": {
+    "unknownCode": "The contract rejected this transaction (error #{code}).",
+    "insufficientBalance": "Insufficient USDC balance.",
+    "trustlineMissing": "This account has no USDC trustline. Add one and try again.",
+    "accountMissing": "This Stellar account doesn't exist yet. Fund it and try again.",
+    "allowance": "The contract isn't allowed to move these funds.",
+    "balanceDeauthorized": "This account's USDC balance is frozen by the issuer.",
+    "milestoneLocked": "This milestone is still locked. The retention window hasn't elapsed yet.",
+    "milestoneNotLocked": "This milestone has already been unlocked.",
+    "milestoneNotPending": "Proof has already been submitted for this milestone.",
+    "milestoneNotDisputed": "This milestone isn't in dispute.",
+    "disputeNeedsProof": "You can only dispute a milestone after proof has been submitted.",
+    "disputeWindowClosed": "The dispute window for this milestone has closed.",
+    "previousMilestoneNotComplete": "Complete the previous milestone first.",
+    "milestoneOnHold": "This milestone is on hold.",
+    "invalidMilestone": "This milestone doesn't exist.",
+    "placementNotConfirmed": "Placement isn't confirmed yet. Cancel the engagement instead.",
+    "replacementLimitReached": "No more replacements are allowed for this engagement.",
+    "resubmitTooSoon": "Please wait before submitting proof again.",
+    "percentagesSum": "Milestone percentages must add up to 100.",
+    "engagementExists": "An engagement with this ID already exists.",
+    "engagementNotFound": "This engagement wasn't found on-chain.",
+    "engagementNotActive": "This engagement is no longer active.",
+    "paused": "This engagement is paused. Try again later.",
+    "unauthorized": "Your account isn't allowed to perform this action.",
+    "onlyCompany": "Only the company can perform this action.",
+    "onlyCompanyConfirm": "Only the company can confirm this milestone.",
+    "onlyCompanyDispute": "Only the company can dispute this milestone.",
+    "onlyRecruiter": "Only the recruiter can submit proof for this milestone.",
+    "onlyArbiter": "Only the arbiter can resolve this dispute.",
+    "walletMismatch": "Freighter is on account {current}. Switch back to {expected} or sign in again."
   }
 }

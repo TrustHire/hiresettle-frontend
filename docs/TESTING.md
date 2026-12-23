@@ -17,6 +17,7 @@ file with common mocks.
 | `npm test` | Runs the full Vitest suite (all `*.test.ts` and `*.test.tsx` files) in CI mode. |
 | `npm run test:watch` | Watch mode for local development — re-runs affected tests on save. |
 | `npx vitest run` | Runs every test file once. |
+| `npm run typecheck` | Type-checks the project with `tsc --noEmit`. |
 | `npx vitest run src/lib/utils/index.test.ts` | Runs a single test file. |
 
 `npm test` now runs the full suite. Component tests (`*.test.tsx`) run in jsdom
