@@ -31,23 +31,61 @@ apiClient.interceptors.request.use((config) => {
 // ---------------------------------------------------------------------------
 // Response interceptor — handle 401s
 // ---------------------------------------------------------------------------
+
+const LOGIN_PATH = '/auth/login';
+
+/**
+ * Set by the first 401 that triggers logout + redirect. The dashboard fires
+ * several queries in parallel (engagements, notifications, timers), so an
+ * expired session yields a burst of 401s; only the first one should act.
+ * Module state is discarded by the full-page navigation to the login page.
+ */
+let isRedirecting = false;
+
+/** Navigation seam so the redirect can be observed in tests. */
+export const authNavigation = {
+  redirect(url: string) {
+    window.location.href = url;
+  },
+};
+
+/** True when `error` is an HTTP 401 from the API. */
+export function isUnauthorizedError(error: unknown): boolean {
+  return (error as { response?: { status?: number } } | null)?.response?.status === 401;
+}
+
+async function handleUnauthorized() {
+  if (isRedirecting) return;
+  isRedirecting = true;
+
+  // Lazily import the store to avoid a circular dependency at module
+  // load time (client.ts ← services.ts ← use-auth-store would cycle).
+  const { useAuthStore } = await import('@/lib/hooks/use-auth-store');
+  useAuthStore.getState().logout();
+
+  const { pathname, search } = window.location;
+  if (pathname === LOGIN_PATH || pathname.startsWith(`${LOGIN_PATH}/`)) {
+    // Already on the login page: nothing to redirect to, and a later 401
+    // (e.g. after signing in again) must still be handled.
+    isRedirecting = false;
+    return;
+  }
+
+  const callbackUrl = pathname + search;
+  authNavigation.redirect(`${LOGIN_PATH}?callbackUrl=${encodeURIComponent(callbackUrl)}`);
+}
+
 apiClient.interceptors.response.use(
   (res) => res,
   async (err) => {
-    if (err.response?.status === 401 && typeof window !== 'undefined') {
+    if (isUnauthorizedError(err) && typeof window !== 'undefined') {
       const requestUrl: string = err.config?.url ?? '';
 
       // Do not redirect when the 401 comes from an auth endpoint itself —
       // that would cause a redirect loop.
       const isAuthCall = requestUrl.startsWith('/auth');
       if (!isAuthCall) {
-        // Lazily import the store to avoid a circular dependency at module
-        // load time (client.ts ← services.ts ← use-auth-store would cycle).
-        const { useAuthStore } = await import('@/lib/hooks/use-auth-store');
-        useAuthStore.getState().logout();
-
-        const callbackUrl = window.location.pathname + window.location.search;
-        window.location.href = `/auth/login?callbackUrl=${encodeURIComponent(callbackUrl)}`;
+        await handleUnauthorized();
       }
     }
     return Promise.reject(err);

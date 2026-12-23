@@ -4,6 +4,7 @@ import { useState, useRef, useCallback, DragEvent, ChangeEvent, MouseEvent } fro
 import { Upload, FileText, X, ExternalLink, Loader2, AlertCircle, AlertTriangle } from 'lucide-react';
 import { uploadApi } from '@/lib/api/services';
 import { cn, formatFileSize, isUnsafeProofFile } from '@/lib/utils';
+import { useTranslations } from '@/lib/i18n';
 import type { ProofMetadata } from '@/types';
 
 const IPFS_GATEWAY = process.env.NEXT_PUBLIC_IPFS_GATEWAY ?? 'https://ipfs.io';
@@ -21,6 +22,7 @@ type UploadState =
   | { status: 'error'; message: string };
 
 export function ProofSubmitForm({ onHashReady, onCancel, disabled }: Props) {
+  const t = useTranslations();
   const [uploadState, setUploadState] = useState<UploadState>({ status: 'idle' });
   const [manualHash, setManualHash] = useState('');
   const [dragOver, setDragOver] = useState(false);
@@ -41,10 +43,10 @@ export function ProofSubmitForm({ onHashReady, onCancel, disabled }: Props) {
     } catch (err: any) {
       setUploadState({
         status: 'error',
-        message: err?.response?.data?.message ?? err?.message ?? 'Upload failed',
+        message: err?.response?.data?.message ?? err?.message ?? t('milestone.proofForm.uploadFailed'),
       });
     }
-  }, []);
+  }, [t]);
 
   const handleFiles = useCallback((files: FileList | null) => {
     if (!files?.length) return;
@@ -77,7 +79,7 @@ export function ProofSubmitForm({ onHashReady, onCancel, disabled }: Props) {
         <div
           role="button"
           tabIndex={0}
-          aria-label="Upload proof file"
+          aria-label={t('milestone.proofForm.uploadLabel')}
           onClick={() => fileInputRef.current?.click()}
           onKeyDown={(e) => e.key === 'Enter' && fileInputRef.current?.click()}
           onDrop={onDrop}
@@ -108,9 +110,10 @@ export function ProofSubmitForm({ onHashReady, onCancel, disabled }: Props) {
             <div className="flex flex-col items-center gap-1.5 text-gray-400 select-none">
               <Upload className="w-6 h-6" />
               <p className="text-xs">
-                Drag & drop a file, or <span className="text-brand-600 underline">browse</span>
+                {t('milestone.proofForm.dropPrompt')}{' '}
+                <span className="text-brand-600 underline">{t('milestone.proofForm.browse')}</span>
               </p>
-              <p className="text-[10px]">Any file type · pinned via backend</p>
+              <p className="text-[10px]">{t('milestone.proofForm.hint')}</p>
             </div>
           )}
         </div>
@@ -124,7 +127,7 @@ export function ProofSubmitForm({ onHashReady, onCancel, disabled }: Props) {
           <button
             onClick={() => setUploadState({ status: 'idle' })}
             className="ml-auto text-red-400 hover:text-red-600"
-            aria-label="Dismiss error"
+            aria-label={t('milestone.proofForm.dismissError')}
           >
             <X className="w-3.5 h-3.5" />
           </button>
@@ -144,11 +147,11 @@ export function ProofSubmitForm({ onHashReady, onCancel, disabled }: Props) {
       {uploadState.status !== 'done' && (
         <div className="space-y-1">
           <label className="text-[10px] text-gray-400 uppercase tracking-wide">
-            Or enter a hash / URL manually
+            {t('milestone.proofForm.manualLabel')}
           </label>
           <input
             type="text"
-            placeholder="ipfs://Qm… or https://…"
+            placeholder={t('milestone.proofForm.manualPlaceholder')}
             value={manualHash}
             onChange={(e) => setManualHash(e.target.value)}
             disabled={uploadState.status === 'uploading' || disabled}
@@ -164,10 +167,10 @@ export function ProofSubmitForm({ onHashReady, onCancel, disabled }: Props) {
           disabled={!canSubmit}
           className="btn-primary text-xs flex-1"
         >
-          Submit proof
+          {t('milestone.proofForm.submit')}
         </button>
         <button onClick={onCancel} className="btn-ghost text-xs">
-          Cancel
+          {t('milestone.proofForm.cancel')}
         </button>
       </div>
     </div>
@@ -207,6 +210,7 @@ function CidPreview({
   metadata: ProofMetadata;
   onReset: () => void;
 }) {
+  const t = useTranslations();
   const url = `${IPFS_GATEWAY}/ipfs/${cid}`;
   const short = `${cid.slice(0, 16)}…${cid.slice(-6)}`;
   const unsafe = isUnsafeProofFile(metadata.fileName, metadata.fileType);
@@ -215,8 +219,10 @@ function CidPreview({
     if (!unsafe) return;
     e.preventDefault();
     const ok = window.confirm(
-      `"${metadata.fileName}" is an executable or unrecognized file type ` +
-        `(${metadata.fileType || 'unknown type'}). Only open files you trust. Open it anyway?`,
+      t('milestone.proofForm.unsafeConfirm', {
+        fileName: metadata.fileName,
+        fileType: metadata.fileType || t('milestone.proofForm.unknownType'),
+      }),
     );
     if (ok) window.open(url, '_blank', 'noopener,noreferrer');
   };
@@ -228,7 +234,7 @@ function CidPreview({
         <div className="flex-1 min-w-0">
           <p className="font-medium text-green-800 truncate">{metadata.fileName}</p>
           <p className="text-[10px] text-gray-500">
-            {formatFileSize(metadata.fileSize)} · {metadata.fileType || 'unknown type'}
+            {formatFileSize(metadata.fileSize)} · {metadata.fileType || t('milestone.proofForm.unknownType')}
           </p>
           <a
             href={url}
@@ -245,7 +251,7 @@ function CidPreview({
         <button
           onClick={onReset}
           className="text-green-400 hover:text-green-600"
-          aria-label="Remove file and upload a different one"
+          aria-label={t('milestone.proofForm.removeFile')}
         >
           <X className="w-3.5 h-3.5" />
         </button>
@@ -254,9 +260,7 @@ function CidPreview({
       {unsafe && (
         <div className="mt-2 flex items-start gap-1.5 text-[10px] text-amber-700 bg-amber-50 border border-amber-200 rounded px-2 py-1.5">
           <AlertTriangle className="w-3.5 h-3.5 flex-shrink-0" />
-          <span>
-            This looks like an executable or unrecognized file. Open it only if you trust the source.
-          </span>
+          <span>{t('milestone.proofForm.unsafeWarning')}</span>
         </div>
       )}
     </div>

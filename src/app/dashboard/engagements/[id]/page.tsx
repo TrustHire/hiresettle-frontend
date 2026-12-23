@@ -5,24 +5,25 @@ import { useParams, useRouter } from 'next/navigation';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ArrowLeft, RefreshCw, Loader2, AlertTriangle, Copy, Share2, Printer,
+  Archive, ArchiveRestore,
 } from 'lucide-react';
 import Link from 'next/link';
 import axios from 'axios';
 import { engagementsApi } from '@/lib/api/services';
 import { useAuthStore } from '@/lib/hooks/use-auth-store';
+import { useEngagementArchive } from '@/lib/hooks/use-engagement-archive';
+import { useI18n } from '@/lib/i18n';
 import { engagementKeys, timerKeys } from '@/lib/query-keys';
 import { MilestoneTimeline } from '@/components/milestones/MilestoneTimeline';
 import { EngagementMeta } from '@/components/engagements/EngagementMeta';
 import { EngagementProgress } from '@/components/engagements/EngagementProgress';
 import { ReplacementBanner } from '@/components/engagements/ReplacementBanner';
 import { ChainEventFeed } from '@/components/engagements/ChainEventFeed';
+import { EngagementNotes } from '@/components/engagements/EngagementNotes';
 import { ShareEngagementModal } from '@/components/engagements/ShareEngagementModal';
 import { EngagementDetailSkeleton } from '@/components/ui/Skeleton';
 import {
   engagementStatusBadge,
-  engagementStatusLabel,
-  timeAgo,
-  formatDate,
   stroopsToExactUsdc,
   explorerTxUrl,
 } from "@/lib/utils";
@@ -56,45 +57,46 @@ function milestonePayout(engagement: Engagement, milestone: Milestone): bigint {
 }
 
 function EngagementStatement({ engagement }: { engagement: Engagement }) {
+  const { t, formatDate } = useI18n();
   const [generatedAt, setGeneratedAt] = useState('');
   const released = BigInt(engagement.releasedAmount || '0');
   const total = BigInt(engagement.totalAmount || '0');
 
   useEffect(() => {
     setGeneratedAt(formatDate(new Date().toISOString()));
-  }, []);
+  }, [formatDate]);
 
   return (
     <article className="print-only engagement-statement">
       <header className="statement-header">
         <div>
-          <p className="statement-eyebrow">HireSettle · Finance statement</p>
-          <h1>Engagement statement</h1>
+          <p className="statement-eyebrow">{t('engagement.statement.eyebrow')}</p>
+          <h1>{t('engagement.statement.title')}</h1>
           <p className="statement-id">{engagement.id}</p>
         </div>
         <div className="statement-generated">
-          <span>Generated</span>
+          <span>{t('engagement.statement.generated')}</span>
           <strong>{generatedAt}</strong>
         </div>
       </header>
 
       <section className="statement-section">
-        <h2>Parties</h2>
+        <h2>{t('engagement.statement.parties')}</h2>
         <dl className="statement-grid">
-          <div><dt>Company</dt><dd>{engagement.companyAddress}</dd></div>
-          <div><dt>Recruiter</dt><dd>{engagement.recruiterAddress}</dd></div>
-          <div><dt>Arbiter</dt><dd>{engagement.arbiterAddress}</dd></div>
+          <div><dt>{t('engagement.roles.company')}</dt><dd>{engagement.companyAddress}</dd></div>
+          <div><dt>{t('engagement.roles.recruiter')}</dt><dd>{engagement.recruiterAddress}</dd></div>
+          <div><dt>{t('engagement.roles.arbiter')}</dt><dd>{engagement.arbiterAddress}</dd></div>
         </dl>
       </section>
 
       <section className="statement-section">
-        <h2>Job details</h2>
+        <h2>{t('engagement.statement.jobDetails')}</h2>
         <dl className="statement-grid">
-          <div><dt>Role</dt><dd>{engagement.jobTitle}</dd></div>
-          {engagement.location && <div><dt>Location</dt><dd>{engagement.location}</dd></div>}
-          {engagement.salaryRange && <div><dt>Salary range</dt><dd>{engagement.salaryRange}</dd></div>}
-          <div><dt>Engagement status</dt><dd>{engagementStatusLabel(engagement.status)}</dd></div>
-          <div><dt>Created</dt><dd>{formatDate(engagement.createdAt)}</dd></div>
+          <div><dt>{t('engagement.statement.role')}</dt><dd>{engagement.jobTitle}</dd></div>
+          {engagement.location && <div><dt>{t('engagement.statement.location')}</dt><dd>{engagement.location}</dd></div>}
+          {engagement.salaryRange && <div><dt>{t('engagement.statement.salaryRange')}</dt><dd>{engagement.salaryRange}</dd></div>}
+          <div><dt>{t('engagement.statement.engagementStatus')}</dt><dd>{t(`engagement.status.${engagement.status}`)}</dd></div>
+          <div><dt>{t('engagement.statement.created')}</dt><dd>{formatDate(engagement.createdAt)}</dd></div>
         </dl>
         {engagement.jobDescription && (
           <p className="statement-description">{engagement.jobDescription}</p>
@@ -103,28 +105,28 @@ function EngagementStatement({ engagement }: { engagement: Engagement }) {
 
       <section className="statement-totals">
         <div>
-          <span>Total escrowed</span>
+          <span>{t('engagement.statement.totalEscrowed')}</span>
           <strong>${stroopsToExactUsdc(total)} USDC</strong>
         </div>
         <div>
-          <span>Released</span>
+          <span>{t('engagement.statement.released')}</span>
           <strong>${stroopsToExactUsdc(released)} USDC</strong>
         </div>
         <div>
-          <span>Remaining</span>
+          <span>{t('engagement.statement.remaining')}</span>
           <strong>${stroopsToExactUsdc(total - released)} USDC</strong>
         </div>
       </section>
 
       <section className="statement-section">
-        <h2>Milestone payouts</h2>
+        <h2>{t('engagement.statement.milestonePayouts')}</h2>
         <table className="statement-table">
           <thead>
             <tr>
-              <th>Milestone</th>
-              <th>Payout (USDC)</th>
-              <th>Release date</th>
-              <th>Transaction</th>
+              <th>{t('engagement.statement.milestone')}</th>
+              <th>{t('engagement.statement.payout')}</th>
+              <th>{t('engagement.statement.releaseDate')}</th>
+              <th>{t('engagement.statement.transaction')}</th>
             </tr>
           </thead>
           <tbody>
@@ -141,14 +143,14 @@ function EngagementStatement({ engagement }: { engagement: Engagement }) {
                   <td>
                     <strong>{milestone.name}</strong>
                     <span className="statement-subtext">
-                      {milestone.kind} · {milestone.paymentPercent}%
+                      {t(`milestone.kind.${milestone.kind}`)} · {milestone.paymentPercent}%
                     </span>
                   </td>
                   <td>
                     ${stroopsToExactUsdc(milestonePayout(engagement, milestone))}
-                    {!isReleased && <span className="statement-subtext">Planned</span>}
+                    {!isReleased && <span className="statement-subtext">{t('engagement.statement.planned')}</span>}
                   </td>
-                  <td>{releaseDate ? formatDate(releaseDate) : 'Not released'}</td>
+                  <td>{releaseDate ? formatDate(releaseDate) : t('engagement.statement.notReleased')}</td>
                   <td>
                     {txHash ? (
                       <a href={explorerTxUrl(txHash)} target="_blank" rel="noreferrer">
@@ -169,6 +171,7 @@ function EngagementStatement({ engagement }: { engagement: Engagement }) {
 export default function EngagementDetailPage() {
   const { id } = useParams<{ id: string }>();
   const { address } = useAuthStore();
+  const { t, timeAgo } = useI18n();
   const {
     archivedIds,
     archive,
@@ -219,12 +222,12 @@ export default function EngagementDetailPage() {
   if (notFound)
     return (
       <div className="text-center py-16">
-        <p className="text-gray-500">Engagement not found.</p>
+        <p className="text-gray-500">{t('engagement.detail.notFound')}</p>
         <Link
           href="/dashboard/engagements"
           className="btn-secondary mt-4 inline-flex"
         >
-          Back to engagements
+          {t('engagement.detail.backToList')}
         </Link>
       </div>
     );
@@ -237,16 +240,15 @@ export default function EngagementDetailPage() {
           className="inline-flex items-center gap-1.5 text-sm text-gray-500 hover:text-gray-900 mb-5 transition-colors"
         >
           <ArrowLeft className="w-4 h-4" />
-          All engagements
+          {t('engagement.detail.allEngagements')}
         </Link>
         <div className="card p-12 text-center max-w-lg mx-auto">
           <AlertTriangle className="w-8 h-8 text-red-500 mx-auto mb-3" />
           <h2 className="text-base font-semibold text-gray-900 mb-1">
-            Failed to load engagement
+            {t('engagement.detail.loadFailed')}
           </h2>
           <p className="text-sm text-gray-500 mb-6">
-            {error ||
-              "An unexpected error occurred while loading this engagement."}
+            {error || t('engagement.detail.loadFailedBody')}
           </p>
           <div className="flex items-center justify-center gap-3">
             <button
@@ -254,13 +256,13 @@ export default function EngagementDetailPage() {
               className="btn-primary inline-flex items-center gap-2"
             >
               <RefreshCw className="w-4 h-4" />
-              Retry
+              {t('engagement.detail.retry')}
             </button>
             <Link
               href="/dashboard/engagements"
               className="btn-secondary inline-flex"
             >
-              Back to engagements
+              {t('engagement.detail.backToList')}
             </Link>
           </div>
         </div>
@@ -291,7 +293,7 @@ export default function EngagementDetailPage() {
         className="inline-flex items-center gap-1.5 text-sm text-gray-500 hover:text-gray-900 mb-5 transition-colors"
       >
         <ArrowLeft className="w-4 h-4" />
-        All engagements
+        {t('engagement.detail.allEngagements')}
       </Link>
 
       {/* Header */}
@@ -302,7 +304,7 @@ export default function EngagementDetailPage() {
               {engagement.id}
             </h1>
             <span className={engagementStatusBadge(engagement.status)}>
-              {engagementStatusLabel(engagement.status)}
+              {t(`engagement.status.${engagement.status}`)}
             </span>
             <span
               className={`badge ${
@@ -315,14 +317,14 @@ export default function EngagementDetailPage() {
                       : "badge-pending"
               } capitalize`}
             >
-              {userRole}
+              {t(`engagement.roles.${userRole}`)}
             </span>
           </div>
           <p className="text-sm font-medium text-gray-700">
             {engagement.jobTitle}
           </p>
           <p className="text-xs text-gray-400 mt-0.5">
-            Created {timeAgo(engagement.createdAt)}
+            {t('engagement.detail.created', { time: timeAgo(engagement.createdAt) })}
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -334,14 +336,14 @@ export default function EngagementDetailPage() {
                   : archive(engagement.id)
               }
               className="btn-secondary text-xs"
-              title={isArchived ? 'Restore this engagement' : 'Archive this engagement'}
+              title={isArchived ? t('engagement.detail.unarchiveTitle') : t('engagement.detail.archiveTitle')}
             >
               {isArchived ? (
                 <ArchiveRestore className="w-3.5 h-3.5" />
               ) : (
                 <Archive className="w-3.5 h-3.5" />
               )}
-              {isArchived ? 'Unarchive' : 'Archive'}
+              {isArchived ? t('engagement.detail.unarchive') : t('engagement.detail.archive')}
             </button>
           )}
           {isCompany && (
@@ -352,27 +354,27 @@ export default function EngagementDetailPage() {
                 )
               }
               className="btn-secondary text-xs"
-              title="Clone this engagement"
+              title={t('engagement.detail.cloneTitle')}
             >
               <Copy className="w-3.5 h-3.5" />
-              Clone
+              {t('engagement.detail.clone')}
             </button>
           )}
           <button
             onClick={() => setShareOpen(true)}
             className="btn-secondary text-xs"
-            title="Share a link or QR code for this engagement"
+            title={t('engagement.detail.shareTitle')}
           >
             <Share2 className="w-3.5 h-3.5" />
-            Share
+            {t('engagement.detail.share')}
           </button>
           <button
             onClick={() => window.print()}
             className="btn-secondary text-xs"
-            title="Print or save this engagement statement as PDF"
+            title={t('engagement.detail.printTitle')}
           >
             <Printer className="w-3.5 h-3.5" />
-            Print statement
+            {t('engagement.detail.print')}
           </button>
           <button
             onClick={handleSync}
@@ -384,7 +386,7 @@ export default function EngagementDetailPage() {
             ) : (
               <RefreshCw className="w-3.5 h-3.5" />
             )}
-            Sync
+            {t('engagement.detail.sync')}
           </button>
         </div>
       </div>
@@ -409,7 +411,9 @@ export default function EngagementDetailPage() {
 
       {/* Milestones */}
       <div className="mt-5">
-        <h2 className="text-sm font-semibold text-gray-900 mb-3">Milestones</h2>
+        <h2 className="text-sm font-semibold text-gray-900 mb-3">
+          {t('engagement.detail.milestones')}
+        </h2>
         <MilestoneTimeline
           engagement={engagement}
           userRole={userRole}

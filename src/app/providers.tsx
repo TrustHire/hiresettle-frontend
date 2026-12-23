@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "sonner";
 import { useAuthStore } from "@/lib/hooks/use-auth-store";
 import { I18nProvider, type Locale } from "@/lib/i18n";
+import { isUnauthorizedError } from "@/lib/api/client";
 
 export function Providers({
   children,
@@ -22,7 +23,10 @@ export function Providers({
             staleTime: 30_000,
             gcTime: 5 * 60_000,
             refetchOnWindowFocus: true,
-            retry: 1,
+            // Retry once, but never on 401: the API client is already
+            // logging out and redirecting to the login page.
+            retry: (failureCount, error) =>
+              !isUnauthorizedError(error) && failureCount < 1,
           },
           mutations: { retry: false },
         },

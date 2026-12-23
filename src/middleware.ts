@@ -56,5 +56,9 @@ export function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ['/((?!_next/static|_next/image|favicon|public).*)'],
+  // PWA icons and the manifest must load without a session (install prompts,
+  // iOS home-screen icon), so they bypass the auth redirect.
+  matcher: [
+    '/((?!_next/static|_next/image|favicon|icon-|apple-touch-icon|manifest.json|public).*)',
+  ],
 };

@@ -4,6 +4,7 @@ import { format, formatDistanceToNow, type Locale as DateFnsLocale } from 'date-
 import { enUS, es, fr } from 'date-fns/locale';
 import type { MilestoneStatus, EngagementStatus, ChainEvent } from '@/types';
 import { DEFAULT_LOCALE, type Locale } from '../i18n/config';
+import { translate, translatePlural } from '../i18n/translate';
 
 export const LEDGERS_PER_DAY = Number(process.env.NEXT_PUBLIC_LEDGERS_PER_DAY) || 17280;
 
@@ -332,27 +333,49 @@ export function engagementProgress(milestones: { status: MilestoneStatus }[]): n
   return Math.round((done / milestones.length) * 100);
 }
 
-/** Format retention days remaining into a human string */
-export function formatRetentionCountdown(daysRemaining: number): string {
-  if (daysRemaining <= 0) return 'Ready to unlock';
-  if (daysRemaining === 1) return '1 day remaining';
-  if (daysRemaining < 7)  return `${daysRemaining} days remaining`;
-  const weeks = Math.floor(daysRemaining / 7);
-  const days  = daysRemaining % 7;
-  if (days === 0) return `${weeks}w remaining`;
-  return `${weeks}w ${days}d remaining`;
+// ── Retention countdowns (locale-aware) ──────────────────────────────────────
+
+const COUNTDOWN = 'milestone.countdown';
+
+/** Wrap a compact duration ("2w 3d") in the localised "… remaining" phrase. */
+function remaining(duration: string, locale: Locale): string {
+  return translate(locale, `${COUNTDOWN}.remaining`, { duration });
+}
+
+/** Localised compact unit, e.g. "3d" / "3 j". */
+function unit(name: 'weeks' | 'days' | 'hours' | 'minutes' | 'seconds', value: number, locale: Locale): string {
+  return translate(locale, `${COUNTDOWN}.units.${name}`, { value });
 }
 
 /**
- * Format a millisecond duration into a live countdown string.
+ * Format retention days remaining into a human string, e.g.
+ * "3 days remaining" / "3 jours restants". Uses the active UI locale unless
+ * one is given, with CLDR pluralisation for the day count.
+ */
+export function formatRetentionCountdown(
+  daysRemaining: number,
+  locale: Locale = activeDateLocale,
+): string {
+  if (daysRemaining <= 0) return translate(locale, `${COUNTDOWN}.ready`);
+  if (daysRemaining < 7) {
+    return translatePlural(locale, `${COUNTDOWN}.daysRemaining`, daysRemaining);
+  }
+  const weeks = Math.floor(daysRemaining / 7);
+  const days  = daysRemaining % 7;
+  if (days === 0) return remaining(unit('weeks', weeks, locale), locale);
+  return remaining(`${unit('weeks', weeks, locale)} ${unit('days', days, locale)}`, locale);
+}
+
+/**
+ * Format a millisecond duration into a live countdown string (English shown).
  *
  * >= 48 h  → "Xd Yh remaining"   (coarse — caller uses static days fallback)
  * <  48 h  → "Xd Yh Zm remaining"
  * <   1 h  → "Ym Zs remaining"
  * <= 0     → "Ready to unlock"
  */
-export function formatLiveCountdown(ms: number): string {
-  if (ms <= 0) return 'Ready to unlock';
+export function formatLiveCountdown(ms: number, locale: Locale = activeDateLocale): string {
+  if (ms <= 0) return translate(locale, `${COUNTDOWN}.ready`);
 
   const totalSeconds = Math.floor(ms / 1000);
   const d = Math.floor(totalSeconds / 86400);
@@ -360,18 +383,18 @@ export function formatLiveCountdown(ms: number): string {
   const m = Math.floor((totalSeconds % 3600) / 60);
   const s = totalSeconds % 60;
 
+  const parts: string[] = [];
   if (ms >= 48 * 3600 * 1000) {
     // Coarse — signal to caller to keep using static days label
-    return d > 0
-      ? `${d}d ${h}h remaining`
-      : `${h}h remaining`;
+    if (d > 0) parts.push(unit('days', d, locale));
+    parts.push(unit('hours', h, locale));
+  } else if (ms < 3600 * 1000) {
+    parts.push(unit('minutes', m, locale), unit('seconds', s, locale));
+  } else {
+    if (d > 0) parts.push(unit('days', d, locale));
+    parts.push(unit('hours', h, locale), unit('minutes', m, locale));
   }
-  if (ms < 3600 * 1000) {
-    return `${m}m ${s}s remaining`;
-  }
-  return d > 0
-    ? `${d}d ${h}h ${m}m remaining`
-    : `${h}h ${m}m remaining`;
+  return remaining(parts.join(' '), locale);
 }
 
 /** Return timer pill class based on days remaining */

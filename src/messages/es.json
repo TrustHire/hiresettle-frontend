@@ -43,5 +43,157 @@
       "retentionTimers": { "label": "Temporizadores de retención", "sub": "Desbloqueo automático a 30/90 d" },
       "noTrust": { "label": "Sin necesidad de confianza", "sub": "El contrato hace cumplir las reglas" }
     }
+  },
+  "engagement": {
+    "status": {
+      "Active": "Activo",
+      "Completed": "Completado",
+      "Cancelled": "Cancelado",
+      "ReplacementRequested": "Reemplazo solicitado"
+    },
+    "roles": {
+      "company": "Empresa",
+      "recruiter": "Reclutador",
+      "arbiter": "Árbitro",
+      "observer": "Observador"
+    },
+    "detail": {
+      "notFound": "Contrato no encontrado.",
+      "backToList": "Volver a contratos",
+      "allEngagements": "Todos los contratos",
+      "loadFailed": "No se pudo cargar el contrato",
+      "loadFailedBody": "Se produjo un error inesperado al cargar este contrato.",
+      "retry": "Reintentar",
+      "created": "Creado {time}",
+      "archive": "Archivar",
+      "unarchive": "Desarchivar",
+      "archiveTitle": "Archivar este contrato",
+      "unarchiveTitle": "Restaurar este contrato",
+      "clone": "Clonar",
+      "cloneTitle": "Clonar este contrato",
+      "share": "Compartir",
+      "shareTitle": "Compartir un enlace o código QR de este contrato",
+      "print": "Imprimir extracto",
+      "printTitle": "Imprimir o guardar el extracto de este contrato como PDF",
+      "sync": "Sincronizar",
+      "milestones": "Hitos"
+    },
+    "statement": {
+      "eyebrow": "HireSettle · Extracto financiero",
+      "title": "Extracto del contrato",
+      "generated": "Generado",
+      "parties": "Partes",
+      "jobDetails": "Detalles del puesto",
+      "role": "Puesto",
+      "location": "Ubicación",
+      "salaryRange": "Rango salarial",
+      "engagementStatus": "Estado del contrato",
+      "created": "Creado",
+      "totalEscrowed": "Total en custodia",
+      "released": "Liberado",
+      "remaining": "Restante",
+      "milestonePayouts": "Pagos por hito",
+      "milestone": "Hito",
+      "payout": "Pago (USDC)",
+      "releaseDate": "Fecha de liberación",
+      "transaction": "Transacción",
+      "planned": "Previsto",
+      "notReleased": "No liberado"
+    },
+    "replacement": {
+      "title": "Candidato de reemplazo solicitado",
+      "body": "El candidato colocado se fue antes del período de retención de 90 días. El hito de colocación se ha restablecido.",
+      "recruiterHint": "Envía la prueba de tu candidato de reemplazo cuando esté lista.",
+      "waitingHint": "Esperando a que el reclutador envíe la prueba de un candidato de reemplazo.",
+      "request": "Solicitar reemplazo",
+      "toastTitle": "Reemplazo solicitado",
+      "toastBody": "Se ha notificado al reclutador para que envíe la prueba del candidato de reemplazo.",
+      "viewOnExplorer": "Ver en el explorador"
+    }
+  },
+  "milestone": {
+    "status": {
+      "Locked": "Bloqueado",
+      "Pending": "Pendiente",
+      "ProofSubmitted": "Prueba enviada",
+      "Confirmed": "Confirmado",
+      "Disputed": "En disputa",
+      "Resolved": "Resuelto"
+    },
+    "kind": {
+      "Placement": "Colocación",
+      "Retention": "Retención"
+    },
+    "timerFailed": "No se pudo cargar el temporizador. Reintentar",
+    "processing": "Procesando…",
+    "released": "✓ ${amount} USDC liberados",
+    "disputeReason": "Motivo de la disputa",
+    "arbiterRationale": "Justificación del árbitro",
+    "proof": {
+      "label": "Prueba:",
+      "unknownType": "tipo desconocido",
+      "unsafeWarning": "Archivo ejecutable o de tipo no reconocido — ábrelo con precaución.",
+      "unsafeConfirm": "Esta prueba es un archivo ejecutable o de tipo no reconocido. Abre solo archivos de confianza. ¿Abrirlo de todos modos?"
+    },
+    "actions": {
+      "unlock": "Desbloquear hito",
+      "submitProof": "Enviar prueba",
+      "confirm": "Confirmar y liberar",
+      "dispute": "Disputar",
+      "approve": "Aprobar — liberar pago",
+      "reject": "Rechazar — restablecer prueba"
+    },
+    "disputeModal": {
+      "title": "Disputar hito",
+      "body": "Explica por qué disputas «{name}». El árbitro y el reclutador lo verán.",
+      "placeholder": "Describe el problema con la prueba enviada…",
+      "submit": "Abrir disputa"
+    },
+    "resolveModal": {
+      "approveTitle": "Aprobar hito",
+      "rejectTitle": "Rechazar hito",
+      "body": "Escribe una justificación de tu decisión sobre «{name}». Ambas partes verán esta explicación.",
+      "placeholder": "Explica el razonamiento de esta resolución…",
+      "approveSubmit": "Aprobar y liberar",
+      "rejectSubmit": "Rechazar y restablecer"
+    },
+    "minChars": "{count}/{min} caracteres como mínimo",
+    "cancel": "Cancelar",
+    "calendar": {
+      "add": "Añadir al calendario",
+      "downloadIcs": "Descargar archivo .ics",
+      "google": "Google Calendar"
+    },
+    "countdown": {
+      "ready": "Listo para desbloquear",
+      "daysRemaining": {
+        "one": "Queda {count} día",
+        "other": "Quedan {count} días"
+      },
+      "remaining": "Quedan {duration}",
+      "units": {
+        "weeks": "{value} sem",
+        "days": "{value} d",
+        "hours": "{value} h",
+        "minutes": "{value} min",
+        "seconds": "{value} s"
+      }
+    },
+    "proofForm": {
+      "uploadLabel": "Subir archivo de prueba",
+      "dropPrompt": "Arrastra y suelta un archivo, o",
+      "browse": "explora",
+      "hint": "Cualquier tipo de archivo · fijado a través del backend",
+      "uploadFailed": "Error al subir",
+      "dismissError": "Descartar error",
+      "manualLabel": "O introduce un hash / URL manualmente",
+      "manualPlaceholder": "ipfs://Qm… o https://…",
+      "submit": "Enviar prueba",
+      "cancel": "Cancelar",
+      "removeFile": "Quitar archivo y subir otro",
+      "unknownType": "tipo desconocido",
+      "unsafeConfirm": "«{fileName}» es un archivo ejecutable o de tipo no reconocido ({fileType}). Abre solo archivos de confianza. ¿Abrirlo de todos modos?",
+      "unsafeWarning": "Parece un archivo ejecutable o no reconocido. Ábrelo solo si confías en la fuente."
+    }
   }
 }

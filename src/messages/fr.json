@@ -43,5 +43,157 @@
       "retentionTimers": { "label": "Minuteurs de rétention", "sub": "Déblocage auto à 30/90 j" },
       "noTrust": { "label": "Aucune confiance requise", "sub": "Le contrat applique les règles" }
     }
+  },
+  "engagement": {
+    "status": {
+      "Active": "Active",
+      "Completed": "Terminée",
+      "Cancelled": "Annulée",
+      "ReplacementRequested": "Remplacement demandé"
+    },
+    "roles": {
+      "company": "Entreprise",
+      "recruiter": "Recruteur",
+      "arbiter": "Arbitre",
+      "observer": "Observateur"
+    },
+    "detail": {
+      "notFound": "Mission introuvable.",
+      "backToList": "Retour aux missions",
+      "allEngagements": "Toutes les missions",
+      "loadFailed": "Impossible de charger la mission",
+      "loadFailedBody": "Une erreur inattendue s’est produite lors du chargement de cette mission.",
+      "retry": "Réessayer",
+      "created": "Créée {time}",
+      "archive": "Archiver",
+      "unarchive": "Désarchiver",
+      "archiveTitle": "Archiver cette mission",
+      "unarchiveTitle": "Restaurer cette mission",
+      "clone": "Dupliquer",
+      "cloneTitle": "Dupliquer cette mission",
+      "share": "Partager",
+      "shareTitle": "Partager un lien ou un QR code pour cette mission",
+      "print": "Imprimer le relevé",
+      "printTitle": "Imprimer ou enregistrer le relevé de cette mission en PDF",
+      "sync": "Synchroniser",
+      "milestones": "Jalons"
+    },
+    "statement": {
+      "eyebrow": "HireSettle · Relevé financier",
+      "title": "Relevé de mission",
+      "generated": "Généré le",
+      "parties": "Parties",
+      "jobDetails": "Détails du poste",
+      "role": "Poste",
+      "location": "Lieu",
+      "salaryRange": "Fourchette de salaire",
+      "engagementStatus": "Statut de la mission",
+      "created": "Créée le",
+      "totalEscrowed": "Total sous séquestre",
+      "released": "Versé",
+      "remaining": "Restant",
+      "milestonePayouts": "Paiements par jalon",
+      "milestone": "Jalon",
+      "payout": "Paiement (USDC)",
+      "releaseDate": "Date de versement",
+      "transaction": "Transaction",
+      "planned": "Prévu",
+      "notReleased": "Non versé"
+    },
+    "replacement": {
+      "title": "Candidat de remplacement demandé",
+      "body": "Le candidat placé est parti avant la fin de la période de rétention de 90 jours. Le jalon de placement a été réinitialisé.",
+      "recruiterHint": "Soumettez la preuve pour votre candidat de remplacement dès qu’elle est prête.",
+      "waitingHint": "En attente de la preuve du recruteur pour un candidat de remplacement.",
+      "request": "Demander un remplacement",
+      "toastTitle": "Remplacement demandé",
+      "toastBody": "Le recruteur a été invité à soumettre une preuve pour le candidat de remplacement.",
+      "viewOnExplorer": "Voir dans l’explorateur"
+    }
+  },
+  "milestone": {
+    "status": {
+      "Locked": "Verrouillé",
+      "Pending": "En attente",
+      "ProofSubmitted": "Preuve soumise",
+      "Confirmed": "Confirmé",
+      "Disputed": "Contesté",
+      "Resolved": "Résolu"
+    },
+    "kind": {
+      "Placement": "Placement",
+      "Retention": "Rétention"
+    },
+    "timerFailed": "Impossible de charger le minuteur. Réessayer",
+    "processing": "Traitement…",
+    "released": "✓ {amount} $ USDC versés",
+    "disputeReason": "Motif de la contestation",
+    "arbiterRationale": "Justification de l’arbitre",
+    "proof": {
+      "label": "Preuve :",
+      "unknownType": "type inconnu",
+      "unsafeWarning": "Fichier exécutable ou de type non reconnu — à ouvrir avec prudence.",
+      "unsafeConfirm": "Cette preuve est un fichier exécutable ou de type non reconnu. N’ouvrez que des fichiers de confiance. L’ouvrir quand même ?"
+    },
+    "actions": {
+      "unlock": "Débloquer le jalon",
+      "submitProof": "Soumettre une preuve",
+      "confirm": "Confirmer et verser",
+      "dispute": "Contester",
+      "approve": "Approuver — verser le paiement",
+      "reject": "Rejeter — réinitialiser la preuve"
+    },
+    "disputeModal": {
+      "title": "Contester le jalon",
+      "body": "Expliquez pourquoi vous contestez « {name} ». L’arbitre et le recruteur verront ce message.",
+      "placeholder": "Décrivez le problème avec la preuve soumise…",
+      "submit": "Ouvrir une contestation"
+    },
+    "resolveModal": {
+      "approveTitle": "Approuver le jalon",
+      "rejectTitle": "Rejeter le jalon",
+      "body": "Justifiez par écrit votre décision concernant « {name} ». Les deux parties verront cette explication.",
+      "placeholder": "Expliquez le raisonnement de votre décision…",
+      "approveSubmit": "Approuver et verser",
+      "rejectSubmit": "Rejeter et réinitialiser"
+    },
+    "minChars": "{count}/{min} caractères minimum",
+    "cancel": "Annuler",
+    "calendar": {
+      "add": "Ajouter au calendrier",
+      "downloadIcs": "Télécharger le fichier .ics",
+      "google": "Google Agenda"
+    },
+    "countdown": {
+      "ready": "Prêt à débloquer",
+      "daysRemaining": {
+        "one": "{count} jour restant",
+        "other": "{count} jours restants"
+      },
+      "remaining": "Il reste {duration}",
+      "units": {
+        "weeks": "{value} sem.",
+        "days": "{value} j",
+        "hours": "{value} h",
+        "minutes": "{value} min",
+        "seconds": "{value} s"
+      }
+    },
+    "proofForm": {
+      "uploadLabel": "Téléverser un fichier de preuve",
+      "dropPrompt": "Glissez-déposez un fichier, ou",
+      "browse": "parcourez",
+      "hint": "Tout type de fichier · épinglé via le backend",
+      "uploadFailed": "Échec du téléversement",
+      "dismissError": "Ignorer l’erreur",
+      "manualLabel": "Ou saisissez un hash / une URL manuellement",
+      "manualPlaceholder": "ipfs://Qm… ou https://…",
+      "submit": "Soumettre la preuve",
+      "cancel": "Annuler",
+      "removeFile": "Retirer le fichier et en téléverser un autre",
+      "unknownType": "type inconnu",
+      "unsafeConfirm": "« {fileName} » est un fichier exécutable ou de type non reconnu ({fileType}). N’ouvrez que des fichiers de confiance. L’ouvrir quand même ?",
+      "unsafeWarning": "Ce fichier semble exécutable ou de type non reconnu. Ne l’ouvrez que si vous faites confiance à la source."
+    }
   }
 }
