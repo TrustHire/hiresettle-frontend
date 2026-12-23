@@ -23,6 +23,8 @@ export interface TxProgressState {
   steps: TxStep[];
   txHash: string | null;
   error: string | null;
+  /** Untranslated error behind `error`, when it was made readable. */
+  rawError: string | null;
   failedStep: TxStepId | null;
 }
 
@@ -31,6 +33,7 @@ const INITIAL_STATE: TxProgressState = {
   steps: initialTxSteps(),
   txHash: null,
   error: null,
+  rawError: null,
   failedStep: null,
 };
 
@@ -70,6 +73,7 @@ export function useTxProgress() {
         steps,
         txHash: event.txHash ?? prev.txHash,
         error: isError ? (event.error ?? 'Unknown error') : isPending ? null : prev.error,
+        rawError: isError ? (event.rawError ?? null) : isPending ? null : prev.rawError,
         failedStep: isError ? event.step : isPending ? null : prev.failedStep,
       };
     });
@@ -95,6 +99,7 @@ export function useTxProgress() {
         ],
         txHash: hash,
         error: null,
+        rawError: null,
         failedStep: null,
       });
 
