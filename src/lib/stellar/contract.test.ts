@@ -303,6 +303,77 @@ describe('Soroban transaction status sequence', () => {
     });
   });
 
+  describe('sendTransaction statuses', () => {
+    beforeEach(() => {
+      // Run backoff/polling delays immediately so the tests don't wait on real timers
+      vi.spyOn(globalThis, 'setTimeout').mockImplementation(((fn: () => void) => {
+        fn();
+        return 0;
+      }) as any);
+    });
+
+    it('goes straight to confirmation on PENDING', async () => {
+      const events: ContractModule['TxStatusEvent'][] = [];
+
+      await expect(cancel(events)).resolves.toBe('abc123');
+      expect(SorobanRpc.Server.prototype.sendTransaction).toHaveBeenCalledTimes(1);
+      expect(events.at(-1)).toEqual({ step: 'done', status: 'done', txHash: 'abc123' });
+    });
+
+    it('treats DUPLICATE as submitted and polls for confirmation', async () => {
+      const events: ContractModule['TxStatusEvent'][] = [];
+      vi.mocked(SorobanRpc.Server.prototype.sendTransaction).mockResolvedValue({
+        status: 'DUPLICATE',
+        hash: 'abc123',
+      } as any);
+
+      await expect(cancel(events)).resolves.toBe('abc123');
+      expect(SorobanRpc.Server.prototype.sendTransaction).toHaveBeenCalledTimes(1);
+      expect(SorobanRpc.Server.prototype.getTransaction).toHaveBeenCalledWith('abc123');
+      expect(events.slice(-4)).toEqual([
+        { step: 'submitting', status: 'done', txHash: 'abc123' },
+        { step: 'confirming', status: 'active', txHash: 'abc123' },
+        { step: 'confirming', status: 'done', txHash: 'abc123' },
+        { step: 'done', status: 'done', txHash: 'abc123' },
+      ]);
+    });
+
+    it('retries TRY_AGAIN_LATER and continues once the node accepts the tx', async () => {
+      const events: ContractModule['TxStatusEvent'][] = [];
+      vi.mocked(SorobanRpc.Server.prototype.sendTransaction)
+        .mockResolvedValueOnce({ status: 'TRY_AGAIN_LATER', hash: 'abc123' } as any)
+        .mockResolvedValueOnce({ status: 'PENDING', hash: 'abc123' } as any);
+
+      await expect(cancel(events)).resolves.toBe('abc123');
+      expect(SorobanRpc.Server.prototype.sendTransaction).toHaveBeenCalledTimes(2);
+      expect(events).toContainEqual({ step: 'submitting', status: 'done', txHash: 'abc123' });
+      expect(events.at(-1)).toEqual({ step: 'done', status: 'done', txHash: 'abc123' });
+    });
+
+    it('retries TRY_AGAIN_LATER with backoff, then fails without a pending state', async () => {
+      const events: ContractModule['TxStatusEvent'][] = [];
+      vi.mocked(SorobanRpc.Server.prototype.sendTransaction).mockResolvedValue({
+        status: 'TRY_AGAIN_LATER',
+        hash: 'abc123',
+      } as any);
+
+      await expect(cancel(events)).rejects.toThrow('The Stellar network is busy');
+      expect(SorobanRpc.Server.prototype.sendTransaction).toHaveBeenCalledTimes(4);
+      const delays = vi.mocked(globalThis.setTimeout).mock.calls.map((call) => call[1]);
+      expect(delays).toEqual([1000, 2000, 4000]);
+      expect(SorobanRpc.Server.prototype.getTransaction).not.toHaveBeenCalled();
+      expect(events.slice(-2)).toEqual([
+        { step: 'submitting', status: 'active' },
+        {
+          step: 'submitting',
+          status: 'error',
+          error: 'The Stellar network is busy and did not accept the transaction. Please try again in a moment.',
+        },
+      ]);
+      expect(events.some((e) => e.status === 'pending' || e.step === 'confirming')).toBe(false);
+    });
+  });
+
   it('reports transaction confirmation failure', async () => {
     const events: ContractModule['TxStatusEvent'][] = [];
     vi.mocked(SorobanRpc.Server.prototype.getTransaction).mockResolvedValue({

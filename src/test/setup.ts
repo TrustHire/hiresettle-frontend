@@ -1,5 +1,6 @@
 // Vitest setup file for jsdom environment
 import '@testing-library/jest-dom/vitest';
+import { createElement } from 'react';
 import { cleanup } from '@testing-library/react';
 import { afterEach, vi } from 'vitest';
 
@@ -20,13 +21,11 @@ vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams(),
 }));
 
-// Mock next/image
+// Mock next/image (plain createElement: this is a .ts file, so no JSX)
 vi.mock('next/image', () => ({
   __esModule: true,
-  default: (props: React.ImgHTMLAttributes<HTMLImageElement>) => (
-    // eslint-disable-next-line @next/next/no-img-element
-    <img {...props} alt={props.alt || ''} />
-  ),
+  default: (props: React.ImgHTMLAttributes<HTMLImageElement>) =>
+    createElement('img', { ...props, alt: props.alt || '' }),
 }));
 
 // Mock window.matchMedia

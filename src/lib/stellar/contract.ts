@@ -134,20 +134,51 @@ async function invokeContract(
   const { Transaction } = await import('@stellar/stellar-sdk');
   let response: Awaited<ReturnType<typeof rpc.sendTransaction>>;
   try {
-    response = await rpc.sendTransaction(new Transaction(signedXdr, NETWORK_PASSPHRASE));
+    response = await sendWithRetry(rpc, new Transaction(signedXdr, NETWORK_PASSPHRASE));
   } catch (err: any) {
     notify('submitting', 'error', { error: err?.message ?? 'Submission failed' });
     throw err;
+  }
+  if (response.status === 'TRY_AGAIN_LATER') {
+    // The node never accepted the tx, so there is nothing to poll for
+    const msg = 'The Stellar network is busy and did not accept the transaction. Please try again in a moment.';
+    notify('submitting', 'error', { error: msg });
+    throw new Error(msg);
   }
   if (response.status === 'ERROR') {
     const msg = `Submission error: ${response.errorResult?.toXDR()}`;
     notify('submitting', 'error', { error: msg });
     throw new Error(msg);
   }
+  // PENDING, or DUPLICATE (already in the pool): either way, go on to polling
   notify('submitting', 'done', { txHash: response.hash });
 
   // Steps 4 + 5 — Confirm + Done (delegated to waitForConfirmation)
   return waitForConfirmation(response.hash, onStatus);
+}
+
+/** Total submission attempts when the RPC answers TRY_AGAIN_LATER. */
+const SUBMIT_MAX_ATTEMPTS = 4;
+/** Delay before the first resubmission; doubles on every retry (1s, 2s, 4s). */
+const SUBMIT_RETRY_BASE_DELAY_MS = 1000;
+
+/**
+ * Sends a signed transaction, resubmitting with exponential backoff while the
+ * node answers TRY_AGAIN_LATER (e.g. congestion). Returns the last response,
+ * which is still TRY_AGAIN_LATER if every attempt was refused.
+ */
+async function sendWithRetry(
+  rpc: SorobanRpc.Server,
+  tx: Parameters<SorobanRpc.Server['sendTransaction']>[0],
+): Promise<Awaited<ReturnType<SorobanRpc.Server['sendTransaction']>>> {
+  for (let attempt = 1; ; attempt++) {
+    const response = await rpc.sendTransaction(tx);
+    if (response.status !== 'TRY_AGAIN_LATER' || attempt >= SUBMIT_MAX_ATTEMPTS) {
+      return response;
+    }
+    const delay = SUBMIT_RETRY_BASE_DELAY_MS * 2 ** (attempt - 1);
+    await new Promise((r) => setTimeout(r, delay));
+  }
 }
 
 export class TransactionPendingError extends Error {
