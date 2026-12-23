@@ -63,10 +63,13 @@ export function useFreighterWatcher(): FreighterWatcherState {
 
     isFreighterInstalled().then((installed) => {
       if (cancelled || !installed) return;
-      stopRef.current = watchWallet((address, network) => {
-        setFreighterAddress(address);
-        setFreighterNetwork(network); // already normalised inside watchWallet
-      });
+      stopRef.current = watchWallet(
+        (address, network) => {
+          setFreighterAddress(address);
+          setFreighterNetwork(network); // already normalised inside watchWallet
+        },
+        (error) => console.warn('Freighter wallet watcher:', error.message),
+      );
     });
 
     return () => {

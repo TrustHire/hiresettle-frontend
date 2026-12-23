@@ -43,5 +43,119 @@
       "retentionTimers": { "label": "Temporizadores de retención", "sub": "Desbloqueo automático a 30/90 d" },
       "noTrust": { "label": "Sin necesidad de confianza", "sub": "El contrato hace cumplir las reglas" }
     }
+  },
+  "create": {
+    "back": "Volver",
+    "title": "Nuevo contrato",
+    "intro": "Bloquea la comisión del reclutador en un contrato de custodia de Soroban. La comisión se libera automáticamente a medida que se confirman los hitos.",
+    "clone": {
+      "loading": "Cargando el contrato a clonar…",
+      "clonedFrom": "Clonado de {id}",
+      "body": "Se han copiado las partes y los hitos. Introduce un nuevo importe de comisión para continuar.",
+      "dismiss": "Descartar"
+    },
+    "draft": {
+      "title": "Tienes un borrador sin guardar",
+      "savedAt": "Guardado por última vez el {date}.",
+      "body": "Restáuralo para continuar donde lo dejaste.",
+      "restore": "Restaurar borrador",
+      "discard": "Descartar"
+    },
+    "job": {
+      "heading": "Detalles del puesto",
+      "engagementId": "ID del contrato",
+      "engagementIdHelp": "Generado automáticamente — identificador único en cadena",
+      "title": "Título del puesto",
+      "titlePlaceholder": "p. ej. Ingeniero de software sénior",
+      "salaryRange": "Rango salarial",
+      "salaryRangePlaceholder": "120 000 $ – 160 000 $",
+      "location": "Ubicación",
+      "locationPlaceholder": "Remoto / Nueva York",
+      "description": "Descripción (opcional)",
+      "descriptionPlaceholder": "Resumen del puesto…",
+      "totalFee": "Comisión total del reclutador (USDC)",
+      "totalFeePlaceholder": "p. ej. 10000"
+    },
+    "parties": {
+      "heading": "Partes",
+      "company": "Tu dirección (empresa)",
+      "recruiter": "Dirección Stellar del reclutador",
+      "arbiter": "Dirección Stellar del árbitro",
+      "addressPlaceholder": "G... o nombre*dominio.com",
+      "arbiterHelp": "Resuelve las disputas entre la empresa y el reclutador.",
+      "resolving": "Resolviendo la dirección de federación…",
+      "resolvesTo": "Se resuelve en"
+    },
+    "milestones": {
+      "heading": "Hitos de la comisión",
+      "help": "Los hitos de colocación se desbloquean de inmediato. Los hitos de retención están bloqueados por tiempo.",
+      "placement": "Colocación",
+      "retention": "Retención",
+      "namePlaceholder": "Nombre del hito",
+      "remove": "Eliminar hito",
+      "add": "Añadir hito",
+      "unlocksAfter": "Se desbloquea tras {days} días (~ledger {ledger})",
+      "daysSuffix": "d",
+      "defaults": {
+        "placed": "Candidato colocado",
+        "retention30": "Retención de 30 días",
+        "retention90": "Retención de 90 días"
+      }
+    },
+    "errors": {
+      "amountRequired": "El importe es obligatorio.",
+      "amountPositive": "El importe debe ser un número positivo.",
+      "amountDecimals": "El importe puede tener como máximo 7 decimales.",
+      "retentionRequired": "Los días de retención son obligatorios.",
+      "retentionWhole": "Debe ser un número entero positivo.",
+      "invalidAddress": "No es una clave pública de Stellar válida (G…) ni una dirección de federación (nombre*dominio.com).",
+      "federationFormat": "Las direcciones de federación deben tener el formato nombre*dominio.com.",
+      "federationLookup": "No se pudo resolver esta dirección de federación.",
+      "recruiterIsCompany": "La dirección del reclutador debe ser distinta de la de tu empresa.",
+      "recruiterIsArbiter": "Las direcciones del reclutador y del árbitro deben ser distintas.",
+      "arbiterIsCompany": "La dirección del árbitro debe ser distinta de la de tu empresa.",
+      "percentUnder": "Los porcentajes deben sumar 100 — aún queda un {remaining}% sin asignar.",
+      "percentOver": "Los porcentajes deben sumar 100 — actualmente hay un {over}% de exceso.",
+      "duplicateCheckFailed": "No se pudieron comprobar los contratos existentes. Inténtalo de nuevo antes de revisar.",
+      "transactionFailed": "La transacción falló. Inténtalo de nuevo."
+    },
+    "submit": {
+      "checking": "Comprobando contratos existentes…",
+      "processing": "Procesando…",
+      "buildingTx": "Creando la transacción…",
+      "savingBackend": "Guardando en el servidor…",
+      "review": "Revisar y firmar",
+      "cancel": "Cancelar",
+      "reviewHint": "Revisarás los detalles antes de que se abra Freighter para firmar."
+    },
+    "review": {
+      "backToForm": "Volver al formulario",
+      "title": "Revisar contrato",
+      "intro": "Comprueba cada detalle antes de que Freighter firme la transacción. Esta acción es irreversible.",
+      "duplicate": {
+        "title": "Se encontró un posible contrato duplicado.",
+        "body": "Ya existe un contrato activo para este reclutador y título de puesto. Crear otro bloqueará USDC adicionales en custodia.",
+        "viewExisting": "Ver contrato existente: {title} ({id})",
+        "continue": "Continuar a la revisión de todos modos"
+      },
+      "totalLeaving": "Total que sale de tu billetera",
+      "lockedNote": "Bloqueado en custodia de Soroban — se libera solo a medida que se confirman los hitos.",
+      "jobDetails": "Detalles del puesto",
+      "engagementId": "ID del contrato",
+      "jobTitle": "Título del puesto",
+      "salaryRange": "Rango salarial",
+      "location": "Ubicación",
+      "description": "Descripción",
+      "parties": "Partes",
+      "company": "Empresa (tú)",
+      "recruiter": "Reclutador",
+      "arbiter": "Árbitro",
+      "milestones": "Hitos de la comisión",
+      "unnamed": "Sin nombre",
+      "retentionDays": "Retención · {days} d",
+      "total": "Total",
+      "confirm": "Confirmar y firmar",
+      "footer": "Esto abrirá Freighter para firmar la transacción. La comisión del reclutador quedará bloqueada en el contrato hasta que se confirmen los hitos."
+    }
   }
 }

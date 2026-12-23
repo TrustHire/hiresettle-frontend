@@ -5,33 +5,67 @@
 
 import {
   isConnected,
-  getPublicKey,
+  getAddress,
   signTransaction,
   requestAccess,
   getNetwork,
+  WatchWalletChanges,
 } from '@stellar/freighter-api';
+
+/** Error shape Freighter v4 returns in `{ error }` instead of throwing. */
+interface FreighterError {
+  code?: number;
+  message?: string;
+}
+
+/** Freighter's error code for a request the user declined in the extension. */
+const USER_DECLINED_CODE = -4;
+
+function isUserRejection(error: FreighterError): boolean {
+  return error.code === USER_DECLINED_CODE || /reject|declin|denied/i.test(error.message ?? '');
+}
+
+/**
+ * Turn a Freighter `{ error }` result into a real Error with a readable message.
+ * `rejectedMessage` is used when the user declined the request in Freighter.
+ */
+function toFreighterError(error: FreighterError, rejectedMessage: string): Error {
+  if (isUserRejection(error)) return new Error(rejectedMessage);
+  return new Error(error.message || 'Freighter request failed');
+}
 
 export async function isFreighterInstalled(): Promise<boolean> {
   try {
-    return await isConnected();
+    const result = await isConnected();
+    return !result.error && result.isConnected;
   } catch { return false; }
 }
 
 export async function connectFreighter(): Promise<string> {
-  await requestAccess();
-  return getUserAddress();
+  const result = await requestAccess();
+  if (result.error) throw toFreighterError(result.error, 'Wallet access rejected');
+  if (!result.address) throw new Error('Freighter did not return an address');
+  return result.address;
 }
 
 export async function getUserAddress(): Promise<string> {
-  return getPublicKey();
+  const result = await getAddress();
+  if (result.error) throw toFreighterError(result.error, 'Wallet access rejected');
+  if (!result.address) throw new Error('Freighter is not connected to this site');
+  return result.address;
 }
 
 export async function getWalletNetwork(): Promise<string> {
-  return getNetwork();
+  const result = await getNetwork();
+  if (result.error) throw toFreighterError(result.error, 'Wallet access rejected');
+  return result.network;
 }
 
 export async function signTx(xdr: string, networkPassphrase: string): Promise<string> {
-  return signTransaction(xdr, { networkPassphrase });
+  const result = await signTransaction(xdr, { networkPassphrase });
+  if (result.error) throw toFreighterError(result.error, 'Signature rejected');
+  if (!result.signedTxXdr) throw new Error('Signature rejected');
+  return result.signedTxXdr;
 }
 
 /**
@@ -80,23 +114,27 @@ export async function getFreighterStatus(): Promise<{ address: string; network: 
 }
 
 /**
- * Watch for wallet address or network changes.
- * Fires onChange immediately on the first tick so callers get an initial state,
- * then again whenever Freighter reports a change.
+ * Watch for wallet address or network changes using Freighter's
+ * `WatchWalletChanges`. onChange fires with the initial state, then only when
+ * Freighter reports a different address or network. Errors are passed to
+ * `onError` instead of being swallowed.
  * Returns a cleanup function that stops the watcher.
  */
 export function watchWallet(
   onChange: (address: string, network: string) => void,
+  onError?: (error: Error) => void,
 ): () => void {
-  const checkWallet = async () => {
-    try {
-      const { address, network } = await getFreighterStatus();
-      onChange(address, network);
-    } catch {}
-  };
-  void checkWallet();
-  const interval = setInterval(checkWallet, 3000);
-  return () => clearInterval(interval);
+  const watcher = new WatchWalletChanges();
+  const { error } = watcher.watch(({ address, network, error: watchError }) => {
+    if (watchError) {
+      onError?.(toFreighterError(watchError, 'Wallet access rejected'));
+      return;
+    }
+    if (!address) return;
+    onChange(address, normalizeNetwork(network));
+  });
+  if (error) onError?.(toFreighterError(error, 'Wallet access rejected'));
+  return () => watcher.stop();
 }
 
 /**

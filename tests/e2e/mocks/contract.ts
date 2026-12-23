@@ -32,9 +32,10 @@ async function runAction(
   onStatus?.({ step: 'simulating', status: 'active' });
   onStatus?.({ step: 'simulating', status: 'done' });
   onStatus?.({ step: 'awaiting_signature', status: 'active' });
-  const signedXdr = await signTransaction('mock-transaction-xdr', {
+  const { signedTxXdr: signedXdr, error } = await signTransaction('mock-transaction-xdr', {
     networkPassphrase: NETWORK_PASSPHRASE,
   });
+  if (error) throw new Error(error.message);
   if (!signedXdr) throw new Error('Freighter did not sign the test transaction.');
   onStatus?.({ step: 'awaiting_signature', status: 'done' });
 

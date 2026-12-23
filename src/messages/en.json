@@ -43,5 +43,119 @@
       "retentionTimers": { "label": "Retention timers", "sub": "Auto-unlock at 30/90d" },
       "noTrust": { "label": "No trust needed", "sub": "Contract enforces rules" }
     }
+  },
+  "create": {
+    "back": "Back",
+    "title": "New engagement",
+    "intro": "Lock the recruiter fee in a Soroban escrow contract. The fee releases automatically as milestones are confirmed.",
+    "clone": {
+      "loading": "Loading engagement to clone…",
+      "clonedFrom": "Cloned from {id}",
+      "body": "Parties and milestones have been copied. Enter a new fee amount to continue.",
+      "dismiss": "Dismiss"
+    },
+    "draft": {
+      "title": "You have an unsaved draft",
+      "savedAt": "Last saved {date}.",
+      "body": "Restore it to continue where you left off.",
+      "restore": "Restore draft",
+      "discard": "Discard"
+    },
+    "job": {
+      "heading": "Job details",
+      "engagementId": "Engagement ID",
+      "engagementIdHelp": "Auto-generated — unique on-chain identifier",
+      "title": "Job title",
+      "titlePlaceholder": "e.g. Senior Software Engineer",
+      "salaryRange": "Salary range",
+      "salaryRangePlaceholder": "$120k – $160k",
+      "location": "Location",
+      "locationPlaceholder": "Remote / New York",
+      "description": "Description (optional)",
+      "descriptionPlaceholder": "Role summary…",
+      "totalFee": "Total recruiter fee (USDC)",
+      "totalFeePlaceholder": "e.g. 10000"
+    },
+    "parties": {
+      "heading": "Parties",
+      "company": "Your address (company)",
+      "recruiter": "Recruiter Stellar address",
+      "arbiter": "Arbiter Stellar address",
+      "addressPlaceholder": "G... or name*domain.com",
+      "arbiterHelp": "Resolves disputes between company and recruiter.",
+      "resolving": "Resolving federation address…",
+      "resolvesTo": "Resolves to"
+    },
+    "milestones": {
+      "heading": "Fee milestones",
+      "help": "Placement milestones unlock immediately. Retention milestones are time-locked.",
+      "placement": "Placement",
+      "retention": "Retention",
+      "namePlaceholder": "Milestone name",
+      "remove": "Remove milestone",
+      "add": "Add milestone",
+      "unlocksAfter": "Unlocks after {days} days (~ledger {ledger})",
+      "daysSuffix": "d",
+      "defaults": {
+        "placed": "Candidate Placed",
+        "retention30": "30-Day Retention",
+        "retention90": "90-Day Retention"
+      }
+    },
+    "errors": {
+      "amountRequired": "Amount is required.",
+      "amountPositive": "Amount must be a positive number.",
+      "amountDecimals": "Amount may have at most 7 decimal places.",
+      "retentionRequired": "Retention days is required.",
+      "retentionWhole": "Must be a positive whole number.",
+      "invalidAddress": "Not a valid Stellar public key (G…) or federation address (name*domain.com).",
+      "federationFormat": "Federation addresses must look like name*domain.com.",
+      "federationLookup": "Could not resolve this federation address.",
+      "recruiterIsCompany": "Recruiter address must differ from your company address.",
+      "recruiterIsArbiter": "Recruiter and arbiter addresses must be different.",
+      "arbiterIsCompany": "Arbiter address must differ from your company address.",
+      "percentUnder": "Percentages must add up to 100 — {remaining}% still unallocated.",
+      "percentOver": "Percentages must add up to 100 — currently {over}% over budget.",
+      "duplicateCheckFailed": "Could not check for existing engagements. Please try again before reviewing.",
+      "transactionFailed": "Transaction failed. Please try again."
+    },
+    "submit": {
+      "checking": "Checking existing engagements…",
+      "processing": "Processing…",
+      "buildingTx": "Building transaction…",
+      "savingBackend": "Saving to backend…",
+      "review": "Review & sign",
+      "cancel": "Cancel",
+      "reviewHint": "You'll review the details before Freighter is opened to sign."
+    },
+    "review": {
+      "backToForm": "Back to form",
+      "title": "Review engagement",
+      "intro": "Check every detail before Freighter signs the transaction. This action is irreversible.",
+      "duplicate": {
+        "title": "A possible duplicate engagement was found.",
+        "body": "An active engagement already exists for this recruiter and job title. Creating another will lock additional USDC in escrow.",
+        "viewExisting": "View existing engagement: {title} ({id})",
+        "continue": "Continue to review anyway"
+      },
+      "totalLeaving": "Total leaving your wallet",
+      "lockedNote": "Locked in Soroban escrow — released only as milestones are confirmed.",
+      "jobDetails": "Job details",
+      "engagementId": "Engagement ID",
+      "jobTitle": "Job title",
+      "salaryRange": "Salary range",
+      "location": "Location",
+      "description": "Description",
+      "parties": "Parties",
+      "company": "Company (you)",
+      "recruiter": "Recruiter",
+      "arbiter": "Arbiter",
+      "milestones": "Fee milestones",
+      "unnamed": "Unnamed",
+      "retentionDays": "Retention · {days}d",
+      "total": "Total",
+      "confirm": "Confirm & sign",
+      "footer": "This will open Freighter to sign the transaction. The recruiter fee will be locked in the contract until milestones are confirmed."
+    }
   }
 }
