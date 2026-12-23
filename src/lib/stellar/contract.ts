@@ -16,7 +16,9 @@ import {
   xdr,
   Address,
 } from '@stellar/stellar-sdk';
-import { signTx } from './freighter';
+import { getUserAddress, signTx } from './freighter';
+import { readableContractError, txErrorMessage } from './contract-errors';
+import { shortAddress } from '../utils';
 
 const RPC_URL     = process.env.NEXT_PUBLIC_STELLAR_RPC_URL!;
 const CONTRACT_ID = process.env.NEXT_PUBLIC_CONTRACT_ID!;
@@ -52,6 +54,8 @@ export interface TxStatusEvent {
   txHash?: string;
   /** Set on error — the human-readable message. */
   error?: string;
+  /** Set on error when `error` was translated from a raw contract error. */
+  rawError?: string;
 }
 
 /** Callback signature callers pass to any contract write function. */
@@ -84,7 +88,7 @@ async function invokeContract(
   args: xdr.ScVal[],
   onStatus?: OnStatusFn,
 ): Promise<string> {
-  const notify = (step: TxStepId, status: TxStepStatus, extra?: Pick<TxStatusEvent, 'txHash' | 'error'>) => {
+  const notify = (step: TxStepId, status: TxStepStatus, extra?: Pick<TxStatusEvent, 'txHash' | 'error' | 'rawError'>) => {
     onStatus?.({ step, status, ...extra });
   };
 
@@ -110,9 +114,14 @@ async function invokeContract(
     throw err;
   }
   if (SorobanRpc.Api.isSimulationError(simulation)) {
-    const msg = `Simulation error: ${simulation.error}`;
-    notify('simulating', 'error', { error: msg });
-    throw new Error(msg);
+    const raw = `Simulation error: ${simulation.error}`;
+    const readable = readableContractError(simulation.error, method);
+    if (readable) {
+      notify('simulating', 'error', { error: readable, rawError: raw });
+      throw new ContractSimulationError(readable, raw);
+    }
+    notify('simulating', 'error', { error: raw });
+    throw new Error(raw);
   }
   notify('simulating', 'done');
 
@@ -122,6 +131,12 @@ async function invokeContract(
   notify('awaiting_signature', 'active');
   let signedXdr: string;
   try {
+    // The user may have switched accounts in Freighter since signing in.
+    // Check right before signing so we never sign with a different account.
+    const activeAddress = await getUserAddress();
+    if (activeAddress !== callerAddress) {
+      throw new WalletAccountMismatchError(activeAddress, callerAddress);
+    }
     signedXdr = await signTx(assembled.toXDR(), NETWORK_PASSPHRASE);
   } catch (err: any) {
     notify('awaiting_signature', 'error', { error: err?.message ?? 'Signature rejected' });
@@ -157,27 +172,31 @@ async function invokeContract(
   return waitForConfirmation(response.hash, onStatus);
 }
 
-/** Total submission attempts when the RPC answers TRY_AGAIN_LATER. */
-const SUBMIT_MAX_ATTEMPTS = 4;
-/** Delay before the first resubmission; doubles on every retry (1s, 2s, 4s). */
-const SUBMIT_RETRY_BASE_DELAY_MS = 1000;
+/** A simulation failed with a contract error we could translate. */
+export class ContractSimulationError extends Error {
+  /** The untranslated simulation error. */
+  rawError: string;
+  constructor(message: string, rawError: string) {
+    super(message);
+    this.name = 'ContractSimulationError';
+    this.rawError = rawError;
+  }
+}
 
-/**
- * Sends a signed transaction, resubmitting with exponential backoff while the
- * node answers TRY_AGAIN_LATER (e.g. congestion). Returns the last response,
- * which is still TRY_AGAIN_LATER if every attempt was refused.
- */
-async function sendWithRetry(
-  rpc: SorobanRpc.Server,
-  tx: Parameters<SorobanRpc.Server['sendTransaction']>[0],
-): Promise<Awaited<ReturnType<SorobanRpc.Server['sendTransaction']>>> {
-  for (let attempt = 1; ; attempt++) {
-    const response = await rpc.sendTransaction(tx);
-    if (response.status !== 'TRY_AGAIN_LATER' || attempt >= SUBMIT_MAX_ATTEMPTS) {
-      return response;
-    }
-    const delay = SUBMIT_RETRY_BASE_DELAY_MS * 2 ** (attempt - 1);
-    await new Promise((r) => setTimeout(r, delay));
+/** Freighter's active account differs from the signed-in address. */
+export class WalletAccountMismatchError extends Error {
+  activeAddress: string;
+  expectedAddress: string;
+  constructor(activeAddress: string, expectedAddress: string) {
+    super(
+      txErrorMessage('walletMismatch', {
+        current: activeAddress ? shortAddress(activeAddress) : '?',
+        expected: shortAddress(expectedAddress),
+      }),
+    );
+    this.name = 'WalletAccountMismatchError';
+    this.activeAddress = activeAddress;
+    this.expectedAddress = expectedAddress;
   }
 }
 

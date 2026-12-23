@@ -21,9 +21,10 @@ vi.mock('@stellar/stellar-sdk', async (importOriginal) => {
 
 vi.mock('./freighter', () => ({
   signTx: vi.fn(),
+  getUserAddress: vi.fn(),
 }));
 
-import { signTx } from './freighter';
+import { getUserAddress, signTx } from './freighter';
 
 type ContractModule = typeof import('./contract');
 
@@ -82,6 +83,8 @@ describe('Soroban contract argument encoding', () => {
       build: () => tx,
     }) as any);
     vi.mocked(signTx).mockImplementation(async (signedXdr) => signedXdr);
+    vi.mocked(getUserAddress).mockReset();
+    vi.mocked(getUserAddress).mockResolvedValue(caller);
   });
 
   it('encodes create_engagement nested milestone maps and arguments', async () => {
@@ -216,6 +219,8 @@ describe('Soroban transaction status sequence', () => {
       build: () => tx,
     }) as any);
     vi.mocked(signTx).mockImplementation(async (signedXdr) => signedXdr);
+    vi.mocked(getUserAddress).mockReset();
+    vi.mocked(getUserAddress).mockResolvedValue(caller);
   });
 
   const cancel = (events: ContractModule['TxStatusEvent'][]) =>
@@ -264,6 +269,50 @@ describe('Soroban transaction status sequence', () => {
       { step: 'simulating', status: 'active' },
       { step: 'simulating', status: 'error', error: 'Simulation error: bad argument' },
     ]);
+  });
+
+  it('shows a readable message for a known contract error and keeps the raw error', async () => {
+    const events: ContractModule['TxStatusEvent'][] = [];
+    vi.mocked(SorobanRpc.Api.isSimulationError).mockReturnValue(true);
+    vi.mocked(SorobanRpc.Server.prototype.simulateTransaction).mockResolvedValueOnce({
+      error: 'HostError: Error(Contract, #10)',
+    } as any);
+
+    await expect(cancel(events)).rejects.toMatchObject({
+      name: 'ContractSimulationError',
+      message: 'Insufficient USDC balance.',
+      rawError: 'Simulation error: HostError: Error(Contract, #10)',
+    });
+    expect(events.at(-1)).toEqual({
+      step: 'simulating',
+      status: 'error',
+      error: 'Insufficient USDC balance.',
+      rawError: 'Simulation error: HostError: Error(Contract, #10)',
+    });
+  });
+
+  it('refuses to sign when Freighter is on a different account', async () => {
+    const events: ContractModule['TxStatusEvent'][] = [];
+    const other = Keypair.random().publicKey();
+    vi.mocked(getUserAddress).mockResolvedValueOnce(other);
+
+    const shortOther = `${other.slice(0, 5)}...${other.slice(-4)}`;
+    const shortCaller = `${caller.slice(0, 5)}...${caller.slice(-4)}`;
+    const expectedMsg = `Freighter is on account ${shortOther}. Switch back to ${shortCaller} or sign in again.`;
+
+    await expect(cancel(events)).rejects.toBeInstanceOf(contract.WalletAccountMismatchError);
+    expect(signTx).not.toHaveBeenCalled();
+    expect(SorobanRpc.Server.prototype.sendTransaction).not.toHaveBeenCalled();
+    expect(events.slice(-2)).toEqual([
+      { step: 'awaiting_signature', status: 'active' },
+      { step: 'awaiting_signature', status: 'error', error: expectedMsg },
+    ]);
+  });
+
+  it('signs when Freighter is on the signed-in account', async () => {
+    await cancel([]);
+    expect(getUserAddress).toHaveBeenCalled();
+    expect(signTx).toHaveBeenCalledTimes(1);
   });
 
   it('reports signature rejection', async () => {

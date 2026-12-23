@@ -25,6 +25,8 @@ export interface TxProgressModalProps {
   steps: TxStep[];
   txHash: string | null;
   error: string | null;
+  /** Untranslated error behind `error`, shown in a collapsible details section. */
+  rawError?: string | null;
   failedStep: TxStepId | null;
   /** Called when the user closes a completed or failed modal. */
   onClose: () => void;
@@ -83,6 +85,7 @@ export function TxProgressModal({
   steps,
   txHash,
   error,
+  rawError,
   failedStep,
   onClose,
   onRetry,
@@ -134,12 +137,23 @@ export function TxProgressModal({
         <ol className="px-6 py-5 space-y-4" aria-label="Transaction steps">
           {steps.map((step) => {
             const isStepError = step.id === failedStep && !isPending;
+            // Wallet problems (e.g. Freighter on the wrong account) are shown
+            // right on the "Awaiting signature" step.
+            const stepError =
+              isStepError && step.id === 'awaiting_signature' && error ? error : null;
             return (
               <li key={step.id} className="flex items-center gap-3">
                 {stepIcon(step.status, isStepError)}
-                <span className={`text-sm ${stepTextClass(step.status, isStepError)}`}>
-                  {step.label}
-                </span>
+                <div className="min-w-0">
+                  <span className={`text-sm ${stepTextClass(step.status, isStepError)}`}>
+                    {step.label}
+                  </span>
+                  {stepError && (
+                    <p role="alert" className="mt-0.5 text-xs text-red-600 break-words">
+                      {stepError}
+                    </p>
+                  )}
+                </div>
                 {step.status === 'active' && (
                   <span className="ml-auto text-xs text-gray-400 animate-pulse">
                     In progress…
@@ -207,14 +221,24 @@ export function TxProgressModal({
           </div>
         )}
 
-        {/* Error detail */}
-        {isFailed && error && (
+        {/* Error detail (signature-step errors are shown on the step itself) */}
+        {isFailed && error && failedStep !== 'awaiting_signature' && (
           <div
             role="alert"
             className="mx-6 mb-4 rounded-xl bg-red-50 border border-red-100 px-4 py-3 text-xs text-red-700"
           >
             <p className="font-medium mb-0.5">Error</p>
             <p className="break-words">{error}</p>
+            {rawError && rawError !== error && (
+              <details className="mt-2">
+                <summary className="cursor-pointer text-red-600 hover:text-red-800">
+                  Technical details
+                </summary>
+                <pre className="mt-1.5 max-h-40 overflow-auto whitespace-pre-wrap break-all font-mono text-[11px] text-red-800">
+                  {rawError}
+                </pre>
+              </details>
+            )}
           </div>
         )}
 
