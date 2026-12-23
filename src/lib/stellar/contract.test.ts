@@ -3,7 +3,7 @@ import {
   Address,
   Keypair,
   Networks,
-  SorobanRpc,
+  rpc,
   scValToNative,
   type xdr,
 } from '@stellar/stellar-sdk';
@@ -12,8 +12,8 @@ vi.mock('@stellar/stellar-sdk', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@stellar/stellar-sdk')>();
   return {
     ...actual,
-    SorobanRpc: {
-      ...actual.SorobanRpc,
+    rpc: {
+      ...actual.rpc,
       assembleTransaction: vi.fn(),
     },
   };
@@ -62,8 +62,8 @@ describe('Soroban contract argument encoding', () => {
     vi.restoreAllMocks();
     vi.mocked(signTx).mockReset();
 
-    vi.spyOn(SorobanRpc.Server.prototype, 'getAccount').mockResolvedValue(account as any);
-    vi.spyOn(SorobanRpc.Server.prototype, 'simulateTransaction').mockImplementation(async (tx: any) => {
+    vi.spyOn(rpc.Server.prototype, 'getAccount').mockResolvedValue(account as any);
+    vi.spyOn(rpc.Server.prototype, 'simulateTransaction').mockImplementation(async (tx: any) => {
       (globalThis as any).__lastTx = tx;
       return {
         minResourceFee: '100',
@@ -71,15 +71,15 @@ describe('Soroban contract argument encoding', () => {
         result: { retval: Address.contract(Buffer.alloc(32, 3)).toScVal() },
       } as any;
     });
-    vi.spyOn(SorobanRpc.Server.prototype, 'sendTransaction').mockResolvedValue({
+    vi.spyOn(rpc.Server.prototype, 'sendTransaction').mockResolvedValue({
       status: 'PENDING',
       hash: 'abc123',
     } as any);
-    vi.spyOn(SorobanRpc.Server.prototype, 'getTransaction').mockResolvedValue({
-      status: SorobanRpc.Api.GetTransactionStatus.SUCCESS,
+    vi.spyOn(rpc.Server.prototype, 'getTransaction').mockResolvedValue({
+      status: rpc.Api.GetTransactionStatus.SUCCESS,
     } as any);
-    vi.spyOn(SorobanRpc.Api, 'isSimulationError').mockReturnValue(false);
-    vi.mocked(SorobanRpc.assembleTransaction).mockImplementation((tx: any) => ({
+    vi.spyOn(rpc.Api, 'isSimulationError').mockReturnValue(false);
+    vi.mocked(rpc.assembleTransaction).mockImplementation((tx: any) => ({
       build: () => tx,
     }) as any);
     vi.mocked(signTx).mockImplementation(async (signedXdr) => signedXdr);
@@ -202,20 +202,20 @@ describe('Soroban transaction status sequence', () => {
     vi.restoreAllMocks();
     vi.mocked(signTx).mockReset();
 
-    vi.spyOn(SorobanRpc.Server.prototype, 'getAccount').mockResolvedValue(account as any);
-    vi.spyOn(SorobanRpc.Server.prototype, 'simulateTransaction').mockResolvedValue({
+    vi.spyOn(rpc.Server.prototype, 'getAccount').mockResolvedValue(account as any);
+    vi.spyOn(rpc.Server.prototype, 'simulateTransaction').mockResolvedValue({
       minResourceFee: '100',
       latestLedger: 1,
     } as any);
-    vi.spyOn(SorobanRpc.Server.prototype, 'sendTransaction').mockResolvedValue({
+    vi.spyOn(rpc.Server.prototype, 'sendTransaction').mockResolvedValue({
       status: 'PENDING',
       hash: 'abc123',
     } as any);
-    vi.spyOn(SorobanRpc.Server.prototype, 'getTransaction').mockResolvedValue({
-      status: SorobanRpc.Api.GetTransactionStatus.SUCCESS,
+    vi.spyOn(rpc.Server.prototype, 'getTransaction').mockResolvedValue({
+      status: rpc.Api.GetTransactionStatus.SUCCESS,
     } as any);
-    vi.spyOn(SorobanRpc.Api, 'isSimulationError').mockReturnValue(false);
-    vi.mocked(SorobanRpc.assembleTransaction).mockImplementation((tx: any) => ({
+    vi.spyOn(rpc.Api, 'isSimulationError').mockReturnValue(false);
+    vi.mocked(rpc.assembleTransaction).mockImplementation((tx: any) => ({
       build: () => tx,
     }) as any);
     vi.mocked(signTx).mockImplementation(async (signedXdr) => signedXdr);
@@ -248,7 +248,7 @@ describe('Soroban transaction status sequence', () => {
 
   it('reports simulation exception failure', async () => {
     const events: ContractModule['TxStatusEvent'][] = [];
-    vi.mocked(SorobanRpc.Server.prototype.simulateTransaction).mockRejectedValueOnce(new Error('RPC unavailable'));
+    vi.mocked(rpc.Server.prototype.simulateTransaction).mockRejectedValueOnce(new Error('RPC unavailable'));
 
     await expect(cancel(events)).rejects.toThrow('RPC unavailable');
     expect(events).toEqual([
@@ -259,8 +259,8 @@ describe('Soroban transaction status sequence', () => {
 
   it('reports simulation error response failure', async () => {
     const events: ContractModule['TxStatusEvent'][] = [];
-    vi.mocked(SorobanRpc.Api.isSimulationError).mockReturnValue(true);
-    vi.mocked(SorobanRpc.Server.prototype.simulateTransaction).mockResolvedValueOnce({
+    vi.mocked(rpc.Api.isSimulationError).mockReturnValue(true);
+    vi.mocked(rpc.Server.prototype.simulateTransaction).mockResolvedValueOnce({
       error: 'bad argument',
     } as any);
 
@@ -328,7 +328,7 @@ describe('Soroban transaction status sequence', () => {
 
   it('reports submission exception failure', async () => {
     const events: ContractModule['TxStatusEvent'][] = [];
-    vi.mocked(SorobanRpc.Server.prototype.sendTransaction).mockRejectedValueOnce(new Error('Network down'));
+    vi.mocked(rpc.Server.prototype.sendTransaction).mockRejectedValueOnce(new Error('Network down'));
 
     await expect(cancel(events)).rejects.toThrow('Network down');
     expect(events.slice(-2)).toEqual([
@@ -339,7 +339,7 @@ describe('Soroban transaction status sequence', () => {
 
   it('reports submission error response failure', async () => {
     const events: ContractModule['TxStatusEvent'][] = [];
-    vi.mocked(SorobanRpc.Server.prototype.sendTransaction).mockResolvedValueOnce({
+    vi.mocked(rpc.Server.prototype.sendTransaction).mockResolvedValueOnce({
       status: 'ERROR',
       errorResult: { toXDR: () => 'tx-too-early' },
     } as any);
@@ -425,8 +425,8 @@ describe('Soroban transaction status sequence', () => {
 
   it('reports transaction confirmation failure', async () => {
     const events: ContractModule['TxStatusEvent'][] = [];
-    vi.mocked(SorobanRpc.Server.prototype.getTransaction).mockResolvedValue({
-      status: SorobanRpc.Api.GetTransactionStatus.FAILED,
+    vi.mocked(rpc.Server.prototype.getTransaction).mockResolvedValue({
+      status: rpc.Api.GetTransactionStatus.FAILED,
     } as any);
 
     await expect(cancel(events)).rejects.toThrow('Transaction failed: abc123');
@@ -438,8 +438,8 @@ describe('Soroban transaction status sequence', () => {
 
   it('reports pending confirmation timeout', async () => {
     const events: ContractModule['TxStatusEvent'][] = [];
-    vi.mocked(SorobanRpc.Server.prototype.getTransaction).mockResolvedValue({
-      status: SorobanRpc.Api.GetTransactionStatus.NOT_FOUND,
+    vi.mocked(rpc.Server.prototype.getTransaction).mockResolvedValue({
+      status: rpc.Api.GetTransactionStatus.NOT_FOUND,
     } as any);
 
     await expect(contract.waitForConfirmation(
@@ -455,10 +455,66 @@ describe('Soroban transaction status sequence', () => {
 
   it('emits no status event when account loading fails', async () => {
     const events: ContractModule['TxStatusEvent'][] = [];
-    vi.mocked(SorobanRpc.Server.prototype.getAccount).mockRejectedValueOnce(new Error('account unavailable'));
+    vi.mocked(rpc.Server.prototype.getAccount).mockRejectedValueOnce(new Error('account unavailable'));
 
     await expect(cancel(events)).rejects.toThrow('account unavailable');
     expect(events).toEqual([]);
   });
 });
 
+
+describe('Soroban RPC client HTTP policy', () => {
+  beforeAll(async () => {
+    process.env.NEXT_PUBLIC_STELLAR_RPC_URL = 'https://rpc.example';
+    process.env.NEXT_PUBLIC_CONTRACT_ID = contractId;
+    process.env.NEXT_PUBLIC_STELLAR_NETWORK = 'testnet';
+    contract = await import('./contract');
+  });
+
+  it('rejects an http:// RPC URL on mainnet with a clear error', () => {
+    expect(() => contract.createRpcServer('http://rpc.example', 'mainnet')).toThrow(
+      'NEXT_PUBLIC_STELLAR_RPC_URL must use https:// on mainnet (got "http://rpc.example").',
+    );
+  });
+
+  it('accepts an https:// RPC URL on mainnet', () => {
+    expect(contract.createRpcServer('https://rpc.example', 'mainnet')).toBeInstanceOf(rpc.Server);
+  });
+
+  it.each(['http://localhost:8000/soroban/rpc', 'http://127.0.0.1:8000/soroban/rpc'])(
+    'accepts a local http:// RPC URL on mainnet (%s)',
+    (url) => {
+      expect(contract.createRpcServer(url, 'mainnet')).toBeInstanceOf(rpc.Server);
+    },
+  );
+
+  it('accepts an http:// RPC URL off mainnet', () => {
+    expect(contract.createRpcServer('http://rpc.example', 'testnet')).toBeInstanceOf(rpc.Server);
+  });
+
+  it('rejects an invalid RPC URL', () => {
+    expect(() => contract.createRpcServer('not a url', 'testnet')).toThrow(
+      'Invalid NEXT_PUBLIC_STELLAR_RPC_URL: "not a url"',
+    );
+  });
+
+  it('fails contract calls when the env configures http:// on mainnet', async () => {
+    const previous = {
+      url: process.env.NEXT_PUBLIC_STELLAR_RPC_URL,
+      network: process.env.NEXT_PUBLIC_STELLAR_NETWORK,
+    };
+    process.env.NEXT_PUBLIC_STELLAR_RPC_URL = 'http://rpc.example';
+    process.env.NEXT_PUBLIC_STELLAR_NETWORK = 'mainnet';
+    vi.resetModules();
+    try {
+      const mainnetContract: ContractModule = await import('./contract');
+      await expect(mainnetContract.getEscrowBalance('eng-1')).rejects.toThrow(
+        'NEXT_PUBLIC_STELLAR_RPC_URL must use https:// on mainnet',
+      );
+    } finally {
+      process.env.NEXT_PUBLIC_STELLAR_RPC_URL = previous.url;
+      process.env.NEXT_PUBLIC_STELLAR_NETWORK = previous.network;
+      vi.resetModules();
+    }
+  });
+});

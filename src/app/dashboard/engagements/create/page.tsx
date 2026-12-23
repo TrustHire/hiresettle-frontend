@@ -12,6 +12,8 @@ import { useAuthStore } from '@/lib/hooks/use-auth-store';
 import { useParticipantEngagements } from '@/lib/hooks/use-participant-engagements';
 import { engagementKeys } from '@/lib/query-keys';
 import { generateEngagementId, LEDGERS_PER_DAY, usdcToStroops } from '@/lib/utils';
+import { useI18n, useTranslations } from '@/lib/i18n';
+import { isFederationAddress } from '@/lib/stellar/federation';
 import { useEngagementDraft } from '@/lib/hooks/use-engagement-draft';
 import { useOnline } from '@/lib/hooks/use-online';
 import { useFederatedAddress, type FederatedAddressState } from '@/lib/hooks/use-federated-address';
@@ -19,11 +21,16 @@ import type { Engagement, MilestoneInput } from '@/types';
 
 const USDC_ADDRESS = process.env.NEXT_PUBLIC_USDC_ADDRESS!;
 
-const DEFAULT_MILESTONES: MilestoneInput[] = [
-  { name: 'Candidate Placed',  paymentPercent: 30, kind: 'PLACEMENT' },
-  { name: '30-Day Retention',  paymentPercent: 40, kind: 'RETENTION', retentionDays: 30 },
-  { name: '90-Day Retention',  paymentPercent: 30, kind: 'RETENTION', retentionDays: 90 },
-];
+type Translate = (key: string, vars?: Record<string, string | number>) => string;
+
+/** Default milestones, named in the active locale. */
+function defaultMilestones(t: Translate): MilestoneInput[] {
+  return [
+    { name: t('create.milestones.defaults.placed'),      paymentPercent: 30, kind: 'PLACEMENT' },
+    { name: t('create.milestones.defaults.retention30'), paymentPercent: 40, kind: 'RETENTION', retentionDays: 30 },
+    { name: t('create.milestones.defaults.retention90'), paymentPercent: 30, kind: 'RETENTION', retentionDays: 90 },
+  ];
+}
 
 // ── Helpers ────────────────────────────────────────────────────────────────────
 
@@ -33,28 +40,48 @@ function isValidStellarAddress(s: string): boolean {
 }
 
 /**
- * Returns an error message when the amount string is invalid, otherwise null.
+ * Returns an error message key when the amount string is invalid, otherwise null.
  * Rules: must be a positive number with at most 7 decimal places.
  */
 function amountError(value: string): string | null {
-  if (value.trim() === '') return 'Amount is required.';
+  if (value.trim() === '') return 'create.errors.amountRequired';
   const num = Number(value);
-  if (isNaN(num) || num <= 0) return 'Amount must be a positive number.';
+  if (isNaN(num) || num <= 0) return 'create.errors.amountPositive';
   // Check decimal places ≤ 7
   const parts = value.split('.');
   if (parts.length === 2 && parts[1].length > 7) {
-    return 'Amount may have at most 7 decimal places.';
+    return 'create.errors.amountDecimals';
   }
   return null;
 }
 
 /**
- * Returns an error message when retentionDays is invalid, otherwise null.
+ * Returns an error message key when retentionDays is invalid, otherwise null.
  * Must be a positive integer.
  */
 function retentionDaysError(value: number | undefined): string | null {
-  if (value === undefined || value === null) return 'Retention days is required.';
-  if (!Number.isInteger(value) || value <= 0) return 'Must be a positive whole number.';
+  if (value === undefined || value === null) return 'create.errors.retentionRequired';
+  if (!Number.isInteger(value) || value <= 0) return 'create.errors.retentionWhole';
+  return null;
+}
+
+/** Format a USDC amount with exactly two decimals in the active locale. */
+function formatUsdc(value: number, locale: string): string {
+  return value.toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+/** Translated validation error for a (possibly federated) address input. */
+function addressError(
+  value: string,
+  federation: Pick<FederatedAddressState, 'isFederated' | 'error'>,
+  t: Translate,
+): string | null {
+  if (value.trim() === '') return null; // empty = pristine, no error yet
+  if (federation.isFederated) {
+    if (!isFederationAddress(value.trim())) return t('create.errors.federationFormat');
+    return federation.error ? t('create.errors.federationLookup') : null;
+  }
+  if (!isValidStellarAddress(value)) return t('create.errors.invalidAddress');
   return null;
 }
 
@@ -68,6 +95,7 @@ export default function CreateEngagementPage() {
   const participantEngagements = useParticipantEngagements();
   const online = useOnline();
   const queryClient = useQueryClient();
+  const { t, locale } = useI18n();
 
   const [engagementId]   = useState(generateEngagementId);
   const [recruiterAddress, setRecruiterAddress] = useState('');
@@ -77,7 +105,7 @@ export default function CreateEngagementPage() {
   const [jobDescription, setJobDescription]     = useState('');
   const [salaryRange, setSalaryRange]           = useState('');
   const [location, setLocation]                 = useState('');
-  const [milestones, setMilestones]             = useState<MilestoneInput[]>(DEFAULT_MILESTONES);
+  const [milestones, setMilestones]             = useState<MilestoneInput[]>(() => defaultMilestones(t));
   const [loading, setLoading]                   = useState(false);
   const [txStep, setTxStep]                     = useState('');
   const [submitError, setSubmitError]           = useState<string | null>(null);
@@ -205,19 +233,17 @@ export default function CreateEngagementPage() {
     ? arbiterFederation.resolved ?? ''
     : arbiterAddress.trim();
 
-  const recruiterError = useMemo<string | null>(() => {
-    if (recruiterAddress.trim() === '') return null; // empty = pristine, no error yet
-    if (recruiterFederation.isFederated) return recruiterFederation.error;
-    if (!isValidStellarAddress(recruiterAddress)) return 'Not a valid Stellar public key (G…) or federation address (name*domain.com).';
-    return null;
-  }, [recruiterAddress, recruiterFederation.isFederated, recruiterFederation.error]);
+  const recruiterError = useMemo<string | null>(
+    () => addressError(recruiterAddress, recruiterFederation, t),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [recruiterAddress, recruiterFederation.isFederated, recruiterFederation.error, t],
+  );
 
-  const arbiterError = useMemo<string | null>(() => {
-    if (arbiterAddress.trim() === '') return null;
-    if (arbiterFederation.isFederated) return arbiterFederation.error;
-    if (!isValidStellarAddress(arbiterAddress)) return 'Not a valid Stellar public key (G…) or federation address (name*domain.com).';
-    return null;
-  }, [arbiterAddress, arbiterFederation.isFederated, arbiterFederation.error]);
+  const arbiterError = useMemo<string | null>(
+    () => addressError(arbiterAddress, arbiterFederation, t),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [arbiterAddress, arbiterFederation.isFederated, arbiterFederation.error, t],
+  );
 
   /** Uniqueness errors — only shown when the individual field is otherwise valid. */
   const uniquenessErrors = useMemo<{ recruiter?: string; arbiter?: string }>(() => {
@@ -227,19 +253,20 @@ export default function CreateEngagementPage() {
     const co = address?.trim() ?? '';
 
     if (r && isValidStellarAddress(r)) {
-      if (co && r === co) errors.recruiter = 'Recruiter address must differ from your company address.';
-      else if (ar && isValidStellarAddress(ar) && r === ar) errors.recruiter = 'Recruiter and arbiter addresses must be different.';
+      if (co && r === co) errors.recruiter = t('create.errors.recruiterIsCompany');
+      else if (ar && isValidStellarAddress(ar) && r === ar) errors.recruiter = t('create.errors.recruiterIsArbiter');
     }
     if (ar && isValidStellarAddress(ar)) {
-      if (co && ar === co) errors.arbiter = 'Arbiter address must differ from your company address.';
+      if (co && ar === co) errors.arbiter = t('create.errors.arbiterIsCompany');
     }
     return errors;
-  }, [resolvedRecruiter, resolvedArbiter, address]);
+  }, [resolvedRecruiter, resolvedArbiter, address, t]);
 
   const amountErr = useMemo<string | null>(() => {
     if (totalUsdc.trim() === '') return null; // pristine
-    return amountError(totalUsdc);
-  }, [totalUsdc]);
+    const key = amountError(totalUsdc);
+    return key ? t(key) : null;
+  }, [totalUsdc, t]);
 
   const totalPercent = milestones.reduce((s, m) => s + (Number(m.paymentPercent) || 0), 0);
   const percentValid = totalPercent === 100;
@@ -255,11 +282,11 @@ export default function CreateEngagementPage() {
     milestones.forEach((m, i) => {
       if (m.kind === 'RETENTION') {
         const err = retentionDaysError(m.retentionDays);
-        if (err) errs[i] = err;
+        if (err) errs[i] = t(err);
       }
     });
     return errs;
-  }, [milestones]);
+  }, [milestones, t]);
 
   /** True only when every required field passes all rules. */
   const formIsValid = useMemo<boolean>(() => {
@@ -311,7 +338,7 @@ export default function CreateEngagementPage() {
 
     const result = await participantEngagements.refetch();
     if (result.isError) {
-      setSubmitError('Could not check for existing engagements. Please try again before reviewing.');
+      setSubmitError(t('create.errors.duplicateCheckFailed'));
       return;
     }
 
@@ -343,7 +370,7 @@ export default function CreateEngagementPage() {
     let transactionSucceeded = false;
 
     try {
-      setTxStep('Building transaction…');
+      setTxStep(t('create.submit.buildingTx'));
       const txHash = await createEngagement({
         callerAddress: address,
         engagementId,
@@ -357,7 +384,7 @@ export default function CreateEngagementPage() {
       });
       transactionSucceeded = true;
 
-      setTxStep('Saving to backend…');
+      setTxStep(t('create.submit.savingBackend'));
       await engagementsApi.create({
         engagementId,
         companyAddress: address,
@@ -381,7 +408,7 @@ export default function CreateEngagementPage() {
       if (transactionSucceeded) {
         await queryClient.invalidateQueries({ queryKey: engagementKeys.all });
       }
-      setSubmitError(err?.message ?? 'Transaction failed. Please try again.');
+      setSubmitError(err?.message ?? t('create.errors.transactionFailed'));
       // Drop back to the review step so the user sees the error and can retry.
       setStep('review');
     } finally {
@@ -395,7 +422,7 @@ export default function CreateEngagementPage() {
   // Per-milestone USDC amounts, computed for the review screen.
   const totalUsdcNum = parseFloat(totalUsdc) || 0;
   const milestoneUsdcAmounts = milestones.map((m) =>
-    ((totalUsdcNum * (Number(m.paymentPercent) || 0)) / 100).toFixed(2),
+    formatUsdc((totalUsdcNum * (Number(m.paymentPercent) || 0)) / 100, locale),
   );
 
   if (step === 'review') {
@@ -408,16 +435,16 @@ export default function CreateEngagementPage() {
           className="inline-flex items-center gap-1.5 text-sm text-gray-500 hover:text-gray-900 mb-5 transition-colors"
         >
           <ArrowLeft className="w-4 h-4" />
-          Back to form
+          {t('create.review.backToForm')}
         </button>
 
         {/* Heading */}
         <div className="flex items-center gap-3 mb-1">
           <ShieldCheck className="w-5 h-5 text-brand-600" />
-          <h1 className="text-xl font-semibold text-gray-900">Review engagement</h1>
+          <h1 className="text-xl font-semibold text-gray-900">{t('create.review.title')}</h1>
         </div>
         <p className="text-sm text-gray-500 mb-6">
-          Check every detail before Freighter signs the transaction. This action is irreversible.
+          {t('create.review.intro')}
         </p>
 
         {/* Error (from a failed confirm attempt) */}
@@ -434,11 +461,10 @@ export default function CreateEngagementPage() {
               <AlertCircle className="mt-0.5 h-4 w-4 flex-shrink-0 text-amber-700" />
               <div className="min-w-0 flex-1">
                 <p className="text-sm font-semibold text-amber-900">
-                  A possible duplicate engagement was found.
+                  {t('create.review.duplicate.title')}
                 </p>
                 <p className="mt-1 text-sm text-amber-800">
-                  An active engagement already exists for this recruiter and job title. Creating another
-                  will lock additional USDC in escrow.
+                  {t('create.review.duplicate.body')}
                 </p>
                 <ul className="mt-2 space-y-1">
                   {duplicateWarning.map((engagement) => (
@@ -447,7 +473,7 @@ export default function CreateEngagementPage() {
                         href={`/dashboard/engagements/${engagement.id}`}
                         className="text-sm font-medium text-amber-900 underline underline-offset-2 hover:text-amber-700"
                       >
-                        View existing engagement: {engagement.jobTitle} ({engagement.id})
+                        {t('create.review.duplicate.viewExisting', { title: engagement.jobTitle, id: engagement.id })}
                       </Link>
                     </li>
                   ))}
@@ -457,7 +483,7 @@ export default function CreateEngagementPage() {
                   onClick={continueAfterDuplicateWarning}
                   className="btn-primary mt-4"
                 >
-                  Continue to review anyway
+                  {t('create.review.duplicate.continue')}
                 </button>
               </div>
             </div>
@@ -469,14 +495,14 @@ export default function CreateEngagementPage() {
           {/* ── Amount highlight ── */}
           <div className="card p-5 border border-brand-200 bg-brand-50/40">
             <p className="text-xs text-brand-700 font-medium uppercase tracking-wide mb-1">
-              Total leaving your wallet
+              {t('create.review.totalLeaving')}
             </p>
             <p className="text-3xl font-bold text-brand-800">
-              ${parseFloat(totalUsdc).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+              {formatUsdc(parseFloat(totalUsdc), locale)}
               <span className="text-base font-semibold text-brand-600 ml-1.5">USDC</span>
             </p>
             <p className="text-xs text-brand-600 mt-1">
-              Locked in Soroban escrow — released only as milestones are confirmed.
+              {t('create.review.lockedNote')}
             </p>
           </div>
 
@@ -484,14 +510,14 @@ export default function CreateEngagementPage() {
           <div className="card p-5">
             <div className="flex items-center gap-2 mb-4">
               <Briefcase className="w-4 h-4 text-gray-400" />
-              <h2 className="text-sm font-semibold text-gray-900">Job details</h2>
+              <h2 className="text-sm font-semibold text-gray-900">{t('create.review.jobDetails')}</h2>
             </div>
             <dl className="space-y-2.5">
-              <ReviewRow label="Engagement ID" value={<span className="font-mono text-xs">{engagementId}</span>} />
-              <ReviewRow label="Job title"     value={jobTitle} />
-              {salaryRange    && <ReviewRow label="Salary range" value={salaryRange} />}
-              {location       && <ReviewRow label="Location"     value={location} />}
-              {jobDescription && <ReviewRow label="Description"  value={<span className="whitespace-pre-wrap">{jobDescription}</span>} />}
+              <ReviewRow label={t('create.review.engagementId')} value={<span className="font-mono text-xs">{engagementId}</span>} />
+              <ReviewRow label={t('create.review.jobTitle')}     value={jobTitle} />
+              {salaryRange    && <ReviewRow label={t('create.review.salaryRange')} value={salaryRange} />}
+              {location       && <ReviewRow label={t('create.review.location')}    value={location} />}
+              {jobDescription && <ReviewRow label={t('create.review.description')} value={<span className="whitespace-pre-wrap">{jobDescription}</span>} />}
             </dl>
           </div>
 
@@ -499,12 +525,12 @@ export default function CreateEngagementPage() {
           <div className="card p-5">
             <div className="flex items-center gap-2 mb-4">
               <User className="w-4 h-4 text-gray-400" />
-              <h2 className="text-sm font-semibold text-gray-900">Parties</h2>
+              <h2 className="text-sm font-semibold text-gray-900">{t('create.review.parties')}</h2>
             </div>
             <dl className="space-y-2.5">
-              <ReviewRow label="Company (you)" value={<span className="font-mono text-xs break-all">{address}</span>} />
-              <ReviewRow label="Recruiter"     value={<ReviewAddress input={recruiterAddress} resolved={resolvedRecruiter} />} />
-              <ReviewRow label="Arbiter"       value={<ReviewAddress input={arbiterAddress} resolved={resolvedArbiter} />} />
+              <ReviewRow label={t('create.review.company')}   value={<span className="font-mono text-xs break-all">{address}</span>} />
+              <ReviewRow label={t('create.review.recruiter')} value={<ReviewAddress input={recruiterAddress} resolved={resolvedRecruiter} />} />
+              <ReviewRow label={t('create.review.arbiter')}   value={<ReviewAddress input={arbiterAddress} resolved={resolvedArbiter} />} />
             </dl>
           </div>
 
@@ -512,7 +538,7 @@ export default function CreateEngagementPage() {
           <div className="card p-5">
             <div className="flex items-center gap-2 mb-4">
               <Layers className="w-4 h-4 text-gray-400" />
-              <h2 className="text-sm font-semibold text-gray-900">Fee milestones</h2>
+              <h2 className="text-sm font-semibold text-gray-900">{t('create.review.milestones')}</h2>
             </div>
             <div className="space-y-2">
               {milestones.map((m, i) => (
@@ -527,14 +553,16 @@ export default function CreateEngagementPage() {
                       {i + 1}
                     </div>
                     <div className="min-w-0">
-                      <p className="text-sm font-medium text-gray-900 truncate">{m.name || <span className="italic text-gray-400">Unnamed</span>}</p>
+                      <p className="text-sm font-medium text-gray-900 truncate">{m.name || <span className="italic text-gray-400">{t('create.review.unnamed')}</span>}</p>
                       <p className="text-xs text-gray-400">
-                        {m.kind === 'PLACEMENT' ? 'Placement' : `Retention · ${m.retentionDays ?? 30}d`}
+                        {m.kind === 'PLACEMENT'
+                          ? t('create.milestones.placement')
+                          : t('create.review.retentionDays', { days: m.retentionDays ?? 30 })}
                       </p>
                     </div>
                   </div>
                   <div className="text-right flex-shrink-0">
-                    <p className="text-sm font-semibold text-gray-900">${milestoneUsdcAmounts[i]} USDC</p>
+                    <p className="text-sm font-semibold text-gray-900">{milestoneUsdcAmounts[i]} USDC</p>
                     <p className="text-xs text-gray-400">{m.paymentPercent}%</p>
                   </div>
                 </div>
@@ -543,9 +571,9 @@ export default function CreateEngagementPage() {
 
             {/* Totals row */}
             <div className="flex items-center justify-between gap-3 mt-3 pt-3 border-t border-gray-100 px-1">
-              <span className="text-xs font-medium text-gray-500">Total</span>
+              <span className="text-xs font-medium text-gray-500">{t('create.review.total')}</span>
               <span className="text-sm font-bold text-gray-900">
-                ${parseFloat(totalUsdc).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} USDC
+                {formatUsdc(parseFloat(totalUsdc), locale)} USDC
               </span>
             </div>
           </div>
@@ -558,7 +586,7 @@ export default function CreateEngagementPage() {
               className="btn-secondary min-h-[44px] flex items-center justify-center"
             >
               <ArrowLeft className="w-4 h-4" />
-              Back
+              {t('create.back')}
             </button>
             <button
               type="button"
@@ -567,15 +595,15 @@ export default function CreateEngagementPage() {
               className="btn-primary flex-1"
             >
               {loading ? (
-                <><Loader2 className="w-4 h-4 animate-spin" />{txStep || 'Processing…'}</>
+                <><Loader2 className="w-4 h-4 animate-spin" />{txStep || t('create.submit.processing')}</>
               ) : (
-                <><ShieldCheck className="w-4 h-4" />Confirm &amp; sign</>
+                <><ShieldCheck className="w-4 h-4" />{t('create.review.confirm')}</>
               )}
             </button>
           </div>
 
           <p className="text-xs text-gray-400 text-center">
-            This will open Freighter to sign the transaction. The recruiter fee will be locked in the contract until milestones are confirmed.
+            {t('create.review.footer')}
           </p>
         </div>
       </div>
@@ -587,12 +615,12 @@ export default function CreateEngagementPage() {
       <Link href="/dashboard/engagements"
         className="inline-flex items-center gap-1.5 text-sm text-gray-500 hover:text-gray-900 mb-5 transition-colors">
         <ArrowLeft className="w-4 h-4" />
-        Back
+        {t('create.back')}
       </Link>
 
-      <h1 className="text-xl font-semibold text-gray-900 mb-1">New engagement</h1>
+      <h1 className="text-xl font-semibold text-gray-900 mb-1">{t('create.title')}</h1>
       <p className="text-sm text-gray-500 mb-6">
-        Lock the recruiter fee in a Soroban escrow contract. The fee releases automatically as milestones are confirmed.
+        {t('create.intro')}
       </p>
 
       {submitError && (
@@ -606,23 +634,23 @@ export default function CreateEngagementPage() {
       {cloneLoading && (
         <div className="mb-5 p-4 rounded-xl bg-sky-50 border border-sky-200 flex items-center gap-3">
           <Loader2 className="w-4 h-4 text-sky-500 animate-spin flex-shrink-0" />
-          <p className="text-sm text-sky-800">Loading engagement to clone…</p>
+          <p className="text-sm text-sky-800">{t('create.clone.loading')}</p>
         </div>
       )}
       {clonedFrom && !cloneLoading && (
         <div className="mb-5 p-4 rounded-xl bg-sky-50 border border-sky-200 flex items-start gap-3">
           <Copy className="w-4 h-4 text-sky-600 flex-shrink-0 mt-0.5" />
           <div className="flex-1 min-w-0">
-            <p className="text-sm font-medium text-sky-900">Cloned from <span className="font-mono">{clonedFrom}</span></p>
+            <p className="text-sm font-medium text-sky-900">{t('create.clone.clonedFrom', { id: clonedFrom })}</p>
             <p className="text-xs text-sky-700 mt-0.5">
-              Parties and milestones have been copied. Enter a new fee amount to continue.
+              {t('create.clone.body')}
             </p>
           </div>
           <button
             type="button"
             onClick={() => setClonedFrom(null)}
             className="text-sky-400 hover:text-sky-600 transition-colors flex-shrink-0"
-            aria-label="Dismiss"
+            aria-label={t('create.clone.dismiss')}
           >
             <X className="w-4 h-4" />
           </button>
@@ -634,10 +662,10 @@ export default function CreateEngagementPage() {
         <div className="mb-5 p-4 rounded-xl bg-amber-50 border border-amber-200 flex items-start gap-3">
           <RotateCcw className="w-4 h-4 text-amber-600 flex-shrink-0 mt-0.5" />
           <div className="flex-1 min-w-0">
-            <p className="text-sm font-medium text-amber-900">You have an unsaved draft</p>
+            <p className="text-sm font-medium text-amber-900">{t('create.draft.title')}</p>
             <p className="text-xs text-amber-700 mt-0.5">
-              Last saved {new Date(pendingDraft.savedAt).toLocaleString()}.
-              Restore it to continue where you left off.
+              {t('create.draft.savedAt', { date: new Date(pendingDraft.savedAt).toLocaleString(locale) })}{' '}
+              {t('create.draft.body')}
             </p>
             <div className="flex gap-2 mt-3">
               <button
@@ -646,7 +674,7 @@ export default function CreateEngagementPage() {
                 className="btn-primary text-xs"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
-                Restore draft
+                {t('create.draft.restore')}
               </button>
               <button
                 type="button"
@@ -654,7 +682,7 @@ export default function CreateEngagementPage() {
                 className="btn-ghost text-xs"
               >
                 <X className="w-3.5 h-3.5" />
-                Discard
+                {t('create.draft.discard')}
               </button>
             </div>
           </div>
@@ -665,18 +693,18 @@ export default function CreateEngagementPage() {
 
         {/* ── Job details ── */}
         <div className="card p-5">
-          <h2 className="text-sm font-semibold text-gray-900 mb-4">Job details</h2>
+          <h2 className="text-sm font-semibold text-gray-900 mb-4">{t('create.job.heading')}</h2>
           <div className="space-y-4">
             <div>
-              <label className="label">Engagement ID</label>
+              <label className="label">{t('create.job.engagementId')}</label>
               <input value={engagementId} readOnly
                 className="input bg-gray-50 text-gray-500 font-mono text-xs" />
-              <p className="text-xs text-gray-400 mt-1">Auto-generated — unique on-chain identifier</p>
+              <p className="text-xs text-gray-400 mt-1">{t('create.job.engagementIdHelp')}</p>
             </div>
 
             <div>
-              <label className="label">Job title <span className="text-red-500">*</span></label>
-              <input placeholder="e.g. Senior Software Engineer" value={jobTitle}
+              <label className="label">{t('create.job.title')} <span className="text-red-500">*</span></label>
+              <input placeholder={t('create.job.titlePlaceholder')} value={jobTitle}
                 onChange={(e) => {
                   setJobTitle(e.target.value);
                   setDuplicateWarning(null);
@@ -687,33 +715,33 @@ export default function CreateEngagementPage() {
 
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="label">Salary range</label>
-                <input placeholder="$120k – $160k" value={salaryRange}
+                <label className="label">{t('create.job.salaryRange')}</label>
+                <input placeholder={t('create.job.salaryRangePlaceholder')} value={salaryRange}
                   onChange={(e) => { setSalaryRange(e.target.value); autosave({ salaryRange: e.target.value }); }}
                   className="input" />
               </div>
               <div>
-                <label className="label">Location</label>
-                <input placeholder="Remote / New York" value={location}
+                <label className="label">{t('create.job.location')}</label>
+                <input placeholder={t('create.job.locationPlaceholder')} value={location}
                   onChange={(e) => { setLocation(e.target.value); autosave({ location: e.target.value }); }}
                   className="input" />
               </div>
             </div>
 
             <div>
-              <label className="label">Description (optional)</label>
-              <textarea placeholder="Role summary…" value={jobDescription}
+              <label className="label">{t('create.job.description')}</label>
+              <textarea placeholder={t('create.job.descriptionPlaceholder')} value={jobDescription}
                 onChange={(e) => { setJobDescription(e.target.value); autosave({ jobDescription: e.target.value }); }}
                 rows={3} className="input resize-none" />
             </div>
 
             <div>
-              <label className="label">Total recruiter fee (USDC) <span className="text-red-500">*</span></label>
+              <label className="label">{t('create.job.totalFee')} <span className="text-red-500">*</span></label>
               <input
                 type="number"
                 min="0"
                 step="any"
-                placeholder="e.g. 10000"
+                placeholder={t('create.job.totalFeePlaceholder')}
                 value={totalUsdc}
                 onChange={(e) => { setTotalUsdc(e.target.value); autosave({ totalUsdc: e.target.value }); }}
                 aria-invalid={amountErr !== null}
@@ -726,18 +754,18 @@ export default function CreateEngagementPage() {
 
         {/* ── Parties ── */}
         <div className="card p-5">
-          <h2 className="text-sm font-semibold text-gray-900 mb-4">Parties</h2>
+          <h2 className="text-sm font-semibold text-gray-900 mb-4">{t('create.parties.heading')}</h2>
           <div className="space-y-4">
             <div>
-              <label className="label">Your address (company)</label>
+              <label className="label">{t('create.parties.company')}</label>
               <input value={address ?? ''} readOnly
                 className="input bg-gray-50 text-gray-500 font-mono text-xs" />
             </div>
 
             <div>
-              <label className="label">Recruiter Stellar address <span className="text-red-500">*</span></label>
+              <label className="label">{t('create.parties.recruiter')} <span className="text-red-500">*</span></label>
               <input
-                placeholder="G... or name*domain.com"
+                placeholder={t('create.parties.addressPlaceholder')}
                 value={recruiterAddress}
                 onChange={(e) => {
                   setRecruiterAddress(e.target.value);
@@ -755,9 +783,9 @@ export default function CreateEngagementPage() {
             </div>
 
             <div>
-              <label className="label">Arbiter Stellar address <span className="text-red-500">*</span></label>
+              <label className="label">{t('create.parties.arbiter')} <span className="text-red-500">*</span></label>
               <input
-                placeholder="G... or name*domain.com"
+                placeholder={t('create.parties.addressPlaceholder')}
                 value={arbiterAddress}
                 onChange={(e) => { setArbiterAddress(e.target.value); autosave({ arbiterAddress: e.target.value }); }}
                 aria-invalid={!!(arbiterError || uniquenessErrors.arbiter)}
@@ -768,7 +796,7 @@ export default function CreateEngagementPage() {
               <FederationStatus state={arbiterFederation} />
               {arbiterError    && <FieldError message={arbiterError} />}
               {!arbiterError && uniquenessErrors.arbiter && <FieldError message={uniquenessErrors.arbiter} />}
-              <p className="text-xs text-gray-400 mt-1">Resolves disputes between company and recruiter.</p>
+              <p className="text-xs text-gray-400 mt-1">{t('create.parties.arbiterHelp')}</p>
             </div>
           </div>
         </div>
@@ -777,9 +805,9 @@ export default function CreateEngagementPage() {
         <div className="card p-5">
           <div className="flex items-start justify-between gap-3 mb-4">
             <div>
-              <h2 className="text-sm font-semibold text-gray-900">Fee milestones</h2>
+              <h2 className="text-sm font-semibold text-gray-900">{t('create.milestones.heading')}</h2>
               <p className="text-xs text-gray-400 mt-0.5">
-                Placement milestones unlock immediately. Retention milestones are time-locked.
+                {t('create.milestones.help')}
               </p>
             </div>
             {/* Running total badge */}
@@ -794,8 +822,8 @@ export default function CreateEngagementPage() {
             <FieldError
               message={
                 totalPercent < 100
-                  ? `Percentages must add up to 100 — ${100 - totalPercent}% still unallocated.`
-                  : `Percentages must add up to 100 — currently ${totalPercent - 100}% over budget.`
+                  ? t('create.errors.percentUnder', { remaining: 100 - totalPercent })
+                  : t('create.errors.percentOver', { over: totalPercent - 100 })
               }
             />
           )}
@@ -816,11 +844,12 @@ export default function CreateEngagementPage() {
                     onChange={(e) => update(i, 'kind', e.target.value as 'PLACEMENT' | 'RETENTION')}
                     className="input py-1.5 w-auto text-xs min-h-[44px]"
                   >
-                    <option value="PLACEMENT">Placement</option>
-                    <option value="RETENTION">Retention</option>
+                    <option value="PLACEMENT">{t('create.milestones.placement')}</option>
+                    <option value="RETENTION">{t('create.milestones.retention')}</option>
                   </select>
                   {milestones.length > 1 && (
                     <button type="button" onClick={() => removeMilestone(i)}
+                      aria-label={t('create.milestones.remove')}
                       className="ml-auto p-2 text-gray-400 hover:text-red-500 rounded-lg hover:bg-red-50 transition-colors min-h-[44px] min-w-[44px] flex items-center justify-center">
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>
@@ -828,7 +857,7 @@ export default function CreateEngagementPage() {
                 </div>
 
                 <div className="flex items-center gap-2">
-                  <input placeholder="Milestone name" value={m.name}
+                  <input placeholder={t('create.milestones.namePlaceholder')} value={m.name}
                     onChange={(e) => update(i, 'name', e.target.value)}
                     required className="input flex-1 text-xs" />
                   <div className="relative w-20">
@@ -842,7 +871,7 @@ export default function CreateEngagementPage() {
                   </div>
                   {totalStroops !== null && (
                     <span className="text-xs text-gray-500 whitespace-nowrap">
-                      = {stroopsToUsdc((totalStroops * BigInt(Math.max(0, Number(m.paymentPercent) || 0))) / 100n, 2)} USDC
+                      = {formatUsdc(Number((totalStroops * BigInt(Math.max(0, Number(m.paymentPercent) || 0))) / 100n) / 10_000_000, locale)} USDC
                     </span>
                   )}
                   {m.kind === 'RETENTION' && (
@@ -850,7 +879,7 @@ export default function CreateEngagementPage() {
                       <input type="number" min="1" max="365" value={m.retentionDays ?? 30}
                         onChange={(e) => update(i, 'retentionDays', Number(e.target.value))}
                         required className="input pr-6 text-xs w-full min-h-[44px]" />
-                      <span className="absolute right-2 top-1/2 -translate-y-1/2 text-[10px] text-gray-400">d</span>
+                      <span className="absolute right-2 top-1/2 -translate-y-1/2 text-[10px] text-gray-400">{t('create.milestones.daysSuffix')}</span>
                     </div>
                   )}
                 </div>
@@ -862,7 +891,10 @@ export default function CreateEngagementPage() {
                 {m.kind === 'RETENTION' && !milestoneRetentionErrors[i] && (
                   <p className="text-[10px] text-amber-600 mt-1.5 flex items-center gap-1">
                     <Info className="w-3 h-3" />
-                    Unlocks after {m.retentionDays ?? 30} days (~ledger {((m.retentionDays ?? 30) * LEDGERS_PER_DAY).toLocaleString()})
+                    {t('create.milestones.unlocksAfter', {
+                      days: m.retentionDays ?? 30,
+                      ledger: ((m.retentionDays ?? 30) * LEDGERS_PER_DAY).toLocaleString(locale),
+                    })}
                   </p>
                 )}
               </div>
@@ -871,7 +903,7 @@ export default function CreateEngagementPage() {
 
           <button type="button" onClick={addMilestone} className="btn-ghost text-xs">
             <Plus className="w-3.5 h-3.5" />
-            Add milestone
+            {t('create.milestones.add')}
           </button>
         </div>
 
@@ -883,18 +915,18 @@ export default function CreateEngagementPage() {
             className="btn-primary flex-1"
           >
             {participantEngagements.isLoading || participantEngagements.isFetching ? (
-              <><Loader2 className="w-4 h-4 animate-spin" />Checking existing engagements…</>
+              <><Loader2 className="w-4 h-4 animate-spin" />{t('create.submit.checking')}</>
             ) : loading ? (
-              <><Loader2 className="w-4 h-4 animate-spin" />{txStep || 'Processing…'}</>
+              <><Loader2 className="w-4 h-4 animate-spin" />{txStep || t('create.submit.processing')}</>
             ) : (
-              <><ChevronRight className="w-4 h-4" />Review &amp; sign</>
+              <><ChevronRight className="w-4 h-4" />{t('create.submit.review')}</>
             )}
           </button>
-          <Link href="/dashboard/engagements" className="btn-secondary text-center min-h-[44px] flex items-center justify-center">Cancel</Link>
+          <Link href="/dashboard/engagements" className="btn-secondary text-center min-h-[44px] flex items-center justify-center">{t('create.submit.cancel')}</Link>
         </div>
 
         <p className="text-xs text-gray-400 text-center">
-          You&apos;ll review the details before Freighter is opened to sign.
+          {t('create.submit.reviewHint')}
         </p>
       </form>
     </div>
@@ -905,12 +937,13 @@ export default function CreateEngagementPage() {
 
 /** Shows the federation lookup progress / resolved G… address under an address input. */
 function FederationStatus({ state }: { state: FederatedAddressState }) {
+  const t = useTranslations();
   if (!state.isFederated) return null;
   if (state.resolving) {
     return (
       <p className="mt-1 flex items-center gap-1 text-xs text-gray-400">
         <Loader2 className="w-3 h-3 animate-spin flex-shrink-0" />
-        Resolving federation address…
+        {t('create.parties.resolving')}
       </p>
     );
   }
@@ -919,7 +952,7 @@ function FederationStatus({ state }: { state: FederatedAddressState }) {
     <p className="mt-1 flex items-start gap-1 text-xs text-green-700">
       <ShieldCheck className="w-3 h-3 mt-0.5 flex-shrink-0" />
       <span>
-        Resolves to <span className="font-mono break-all">{state.resolved}</span>
+        {t('create.parties.resolvesTo')} <span className="font-mono break-all">{state.resolved}</span>
       </span>
     </p>
   );

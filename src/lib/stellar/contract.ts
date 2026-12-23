@@ -7,7 +7,7 @@
 
 import {
   Networks,
-  SorobanRpc,
+  rpc,
   Contract,
   TransactionBuilder,
   BASE_FEE,
@@ -72,9 +72,36 @@ export function initialTxSteps(): TxStep[] {
   ];
 }
 
-let _rpc: SorobanRpc.Server;
+const LOCAL_RPC_HOSTS = ['localhost', '127.0.0.1'];
+
+/**
+ * Build the Soroban RPC client. Plain `http://` URLs are only accepted off
+ * mainnet, or for a local node (localhost / 127.0.0.1), so a misconfigured
+ * mainnet RPC URL fails loudly instead of being used silently.
+ */
+export function createRpcServer(rpcUrl: string = RPC_URL, network: string = NETWORK): rpc.Server {
+  let url: URL;
+  try {
+    url = new URL(rpcUrl);
+  } catch {
+    throw new Error(`Invalid NEXT_PUBLIC_STELLAR_RPC_URL: "${rpcUrl}"`);
+  }
+
+  const isLocalHost = LOCAL_RPC_HOSTS.includes(url.hostname);
+  const allowHttp = network !== 'mainnet' || isLocalHost;
+
+  if (url.protocol === 'http:' && !allowHttp) {
+    throw new Error(
+      `NEXT_PUBLIC_STELLAR_RPC_URL must use https:// on mainnet (got "${rpcUrl}").`,
+    );
+  }
+
+  return new rpc.Server(rpcUrl, { allowHttp });
+}
+
+let _rpc: rpc.Server;
 function getRpc() {
-  if (!_rpc) _rpc = new SorobanRpc.Server(RPC_URL, { allowHttp: true });
+  if (!_rpc) _rpc = createRpcServer();
   return _rpc;
 }
 
@@ -92,9 +119,9 @@ async function invokeContract(
     onStatus?.({ step, status, ...extra });
   };
 
-  const rpc = getRpc();
+  const server = getRpc();
   const contract = new Contract(CONTRACT_ID);
-  const account = await rpc.getAccount(callerAddress);
+  const account = await server.getAccount(callerAddress);
 
   const tx = new TransactionBuilder(account, {
     fee: BASE_FEE,
@@ -106,9 +133,9 @@ async function invokeContract(
 
   // Step 1 — Simulate
   notify('simulating', 'active');
-  let simulation: Awaited<ReturnType<typeof rpc.simulateTransaction>>;
+  let simulation: Awaited<ReturnType<typeof server.simulateTransaction>>;
   try {
-    simulation = await rpc.simulateTransaction(tx);
+    simulation = await server.simulateTransaction(tx);
   } catch (err: any) {
     notify('simulating', 'error', { error: err?.message ?? 'Simulation failed' });
     throw err;
@@ -125,7 +152,7 @@ async function invokeContract(
   }
   notify('simulating', 'done');
 
-  const assembled = SorobanRpc.assembleTransaction(tx, simulation).build();
+  const assembled = rpc.assembleTransaction(tx, simulation).build();
 
   // Step 2 — Awaiting Freighter signature
   notify('awaiting_signature', 'active');
@@ -147,7 +174,7 @@ async function invokeContract(
   // Step 3 — Submit
   notify('submitting', 'active');
   const { Transaction } = await import('@stellar/stellar-sdk');
-  let response: Awaited<ReturnType<typeof rpc.sendTransaction>>;
+  let response: Awaited<ReturnType<typeof server.sendTransaction>>;
   try {
     response = await sendWithRetry(rpc, new Transaction(signedXdr, NETWORK_PASSPHRASE));
   } catch (err: any) {
@@ -220,7 +247,7 @@ export async function waitForConfirmation(
   onStatus?: OnStatusFn,
   totalTimeoutMs = 120_000,
 ): Promise<string> {
-  const rpc = getRpc();
+  const server = getRpc();
   onStatus?.({ step: 'confirming', status: 'active', txHash });
 
   const startTime = Date.now();
@@ -232,13 +259,13 @@ export async function waitForConfirmation(
     delay = Math.min(Math.round(delay * 1.5), maxDelay);
 
     try {
-      const result = await rpc.getTransaction(txHash);
-      if (result.status === SorobanRpc.Api.GetTransactionStatus.SUCCESS) {
+      const result = await server.getTransaction(txHash);
+      if (result.status === rpc.Api.GetTransactionStatus.SUCCESS) {
         onStatus?.({ step: 'confirming', status: 'done', txHash });
         onStatus?.({ step: 'done',       status: 'done', txHash });
         return txHash;
       }
-      if (result.status === SorobanRpc.Api.GetTransactionStatus.FAILED) {
+      if (result.status === rpc.Api.GetTransactionStatus.FAILED) {
         const msg = `Transaction failed: ${txHash}`;
         onStatus?.({ step: 'confirming', status: 'error', txHash, error: msg });
         throw new Error(msg);
@@ -258,7 +285,7 @@ export async function waitForConfirmation(
 }
 
 async function simulateCall(method: string, args: xdr.ScVal[]): Promise<any> {
-  const rpc = getRpc();
+  const server = getRpc();
   const contract = new Contract(CONTRACT_ID);
   const { Keypair } = await import('@stellar/stellar-sdk');
   const dummy = Keypair.random();
@@ -276,11 +303,11 @@ async function simulateCall(method: string, args: xdr.ScVal[]): Promise<any> {
     .setTimeout(30)
     .build();
 
-  const simulation = await rpc.simulateTransaction(tx);
-  if (SorobanRpc.Api.isSimulationError(simulation)) {
+  const simulation = await server.simulateTransaction(tx);
+  if (rpc.Api.isSimulationError(simulation)) {
     throw new Error(`Read error: ${simulation.error}`);
   }
-  if (SorobanRpc.Api.isSimulationSuccess(simulation) && simulation.result) {
+  if (rpc.Api.isSimulationSuccess(simulation) && simulation.result) {
     return scValToNative(simulation.result.retval);
   }
   return null;
