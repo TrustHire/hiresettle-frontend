@@ -28,14 +28,22 @@ export function getJwtExp(token: string): number | null {
  * for full HttpOnly security wire up the /api/auth/session route handler noted
  * in the backend coordination comment below.
  */
+/**
+ * Returns `; Secure` on https so the JWT is never sent over plain HTTP.
+ * Omitted on http (e.g. localhost dev), where browsers would drop the cookie.
+ */
+function secureCookieFlag(): string {
+  return typeof location !== 'undefined' && location.protocol === 'https:' ? '; Secure' : '';
+}
+
 function setTokenCookie(token: string): void {
   const exp = getJwtExp(token);
   const maxAge = exp ? Math.max(0, exp - Math.floor(Date.now() / 1000)) : 7 * 24 * 60 * 60;
-  document.cookie = `hiresettle_token=${token}; path=/; max-age=${maxAge}; SameSite=Lax`;
+  document.cookie = `hiresettle_token=${token}; path=/; max-age=${maxAge}; SameSite=Lax${secureCookieFlag()}`;
 }
 
 function clearTokenCookie(): void {
-  document.cookie = 'hiresettle_token=; path=/; max-age=0; SameSite=Lax';
+  document.cookie = `hiresettle_token=; path=/; max-age=0; SameSite=Lax${secureCookieFlag()}`;
 }
 
 // ---------------------------------------------------------------------------

@@ -7,7 +7,7 @@
 
 import {
   Networks,
-  SorobanRpc,
+  rpc,
   Contract,
   TransactionBuilder,
   BASE_FEE,
@@ -16,7 +16,9 @@ import {
   xdr,
   Address,
 } from '@stellar/stellar-sdk';
-import { signTx } from './freighter';
+import { getUserAddress, signTx } from './freighter';
+import { readableContractError, txErrorMessage } from './contract-errors';
+import { shortAddress } from '../utils';
 
 const RPC_URL     = process.env.NEXT_PUBLIC_STELLAR_RPC_URL!;
 const CONTRACT_ID = process.env.NEXT_PUBLIC_CONTRACT_ID!;
@@ -52,6 +54,8 @@ export interface TxStatusEvent {
   txHash?: string;
   /** Set on error — the human-readable message. */
   error?: string;
+  /** Set on error when `error` was translated from a raw contract error. */
+  rawError?: string;
 }
 
 /** Callback signature callers pass to any contract write function. */
@@ -68,9 +72,36 @@ export function initialTxSteps(): TxStep[] {
   ];
 }
 
-let _rpc: SorobanRpc.Server;
+const LOCAL_RPC_HOSTS = ['localhost', '127.0.0.1'];
+
+/**
+ * Build the Soroban RPC client. Plain `http://` URLs are only accepted off
+ * mainnet, or for a local node (localhost / 127.0.0.1), so a misconfigured
+ * mainnet RPC URL fails loudly instead of being used silently.
+ */
+export function createRpcServer(rpcUrl: string = RPC_URL, network: string = NETWORK): rpc.Server {
+  let url: URL;
+  try {
+    url = new URL(rpcUrl);
+  } catch {
+    throw new Error(`Invalid NEXT_PUBLIC_STELLAR_RPC_URL: "${rpcUrl}"`);
+  }
+
+  const isLocalHost = LOCAL_RPC_HOSTS.includes(url.hostname);
+  const allowHttp = network !== 'mainnet' || isLocalHost;
+
+  if (url.protocol === 'http:' && !allowHttp) {
+    throw new Error(
+      `NEXT_PUBLIC_STELLAR_RPC_URL must use https:// on mainnet (got "${rpcUrl}").`,
+    );
+  }
+
+  return new rpc.Server(rpcUrl, { allowHttp });
+}
+
+let _rpc: rpc.Server;
 function getRpc() {
-  if (!_rpc) _rpc = new SorobanRpc.Server(RPC_URL, { allowHttp: true });
+  if (!_rpc) _rpc = createRpcServer();
   return _rpc;
 }
 
@@ -84,13 +115,13 @@ async function invokeContract(
   args: xdr.ScVal[],
   onStatus?: OnStatusFn,
 ): Promise<string> {
-  const notify = (step: TxStepId, status: TxStepStatus, extra?: Pick<TxStatusEvent, 'txHash' | 'error'>) => {
+  const notify = (step: TxStepId, status: TxStepStatus, extra?: Pick<TxStatusEvent, 'txHash' | 'error' | 'rawError'>) => {
     onStatus?.({ step, status, ...extra });
   };
 
-  const rpc = getRpc();
+  const server = getRpc();
   const contract = new Contract(CONTRACT_ID);
-  const account = await rpc.getAccount(callerAddress);
+  const account = await server.getAccount(callerAddress);
 
   const tx = new TransactionBuilder(account, {
     fee: BASE_FEE,
@@ -102,26 +133,37 @@ async function invokeContract(
 
   // Step 1 — Simulate
   notify('simulating', 'active');
-  let simulation: Awaited<ReturnType<typeof rpc.simulateTransaction>>;
+  let simulation: Awaited<ReturnType<typeof server.simulateTransaction>>;
   try {
-    simulation = await rpc.simulateTransaction(tx);
+    simulation = await server.simulateTransaction(tx);
   } catch (err: any) {
     notify('simulating', 'error', { error: err?.message ?? 'Simulation failed' });
     throw err;
   }
   if (SorobanRpc.Api.isSimulationError(simulation)) {
-    const msg = `Simulation error: ${simulation.error}`;
-    notify('simulating', 'error', { error: msg });
-    throw new Error(msg);
+    const raw = `Simulation error: ${simulation.error}`;
+    const readable = readableContractError(simulation.error, method);
+    if (readable) {
+      notify('simulating', 'error', { error: readable, rawError: raw });
+      throw new ContractSimulationError(readable, raw);
+    }
+    notify('simulating', 'error', { error: raw });
+    throw new Error(raw);
   }
   notify('simulating', 'done');
 
-  const assembled = SorobanRpc.assembleTransaction(tx, simulation).build();
+  const assembled = rpc.assembleTransaction(tx, simulation).build();
 
   // Step 2 — Awaiting Freighter signature
   notify('awaiting_signature', 'active');
   let signedXdr: string;
   try {
+    // The user may have switched accounts in Freighter since signing in.
+    // Check right before signing so we never sign with a different account.
+    const activeAddress = await getUserAddress();
+    if (activeAddress !== callerAddress) {
+      throw new WalletAccountMismatchError(activeAddress, callerAddress);
+    }
     signedXdr = await signTx(assembled.toXDR(), NETWORK_PASSPHRASE);
   } catch (err: any) {
     notify('awaiting_signature', 'error', { error: err?.message ?? 'Signature rejected' });
@@ -132,22 +174,57 @@ async function invokeContract(
   // Step 3 — Submit
   notify('submitting', 'active');
   const { Transaction } = await import('@stellar/stellar-sdk');
-  let response: Awaited<ReturnType<typeof rpc.sendTransaction>>;
+  let response: Awaited<ReturnType<typeof server.sendTransaction>>;
   try {
-    response = await rpc.sendTransaction(new Transaction(signedXdr, NETWORK_PASSPHRASE));
+    response = await sendWithRetry(rpc, new Transaction(signedXdr, NETWORK_PASSPHRASE));
   } catch (err: any) {
     notify('submitting', 'error', { error: err?.message ?? 'Submission failed' });
     throw err;
+  }
+  if (response.status === 'TRY_AGAIN_LATER') {
+    // The node never accepted the tx, so there is nothing to poll for
+    const msg = 'The Stellar network is busy and did not accept the transaction. Please try again in a moment.';
+    notify('submitting', 'error', { error: msg });
+    throw new Error(msg);
   }
   if (response.status === 'ERROR') {
     const msg = `Submission error: ${response.errorResult?.toXDR()}`;
     notify('submitting', 'error', { error: msg });
     throw new Error(msg);
   }
+  // PENDING, or DUPLICATE (already in the pool): either way, go on to polling
   notify('submitting', 'done', { txHash: response.hash });
 
   // Steps 4 + 5 — Confirm + Done (delegated to waitForConfirmation)
   return waitForConfirmation(response.hash, onStatus);
+}
+
+/** A simulation failed with a contract error we could translate. */
+export class ContractSimulationError extends Error {
+  /** The untranslated simulation error. */
+  rawError: string;
+  constructor(message: string, rawError: string) {
+    super(message);
+    this.name = 'ContractSimulationError';
+    this.rawError = rawError;
+  }
+}
+
+/** Freighter's active account differs from the signed-in address. */
+export class WalletAccountMismatchError extends Error {
+  activeAddress: string;
+  expectedAddress: string;
+  constructor(activeAddress: string, expectedAddress: string) {
+    super(
+      txErrorMessage('walletMismatch', {
+        current: activeAddress ? shortAddress(activeAddress) : '?',
+        expected: shortAddress(expectedAddress),
+      }),
+    );
+    this.name = 'WalletAccountMismatchError';
+    this.activeAddress = activeAddress;
+    this.expectedAddress = expectedAddress;
+  }
 }
 
 export class TransactionPendingError extends Error {
@@ -170,7 +247,7 @@ export async function waitForConfirmation(
   onStatus?: OnStatusFn,
   totalTimeoutMs = 120_000,
 ): Promise<string> {
-  const rpc = getRpc();
+  const server = getRpc();
   onStatus?.({ step: 'confirming', status: 'active', txHash });
 
   const startTime = Date.now();
@@ -182,13 +259,13 @@ export async function waitForConfirmation(
     delay = Math.min(Math.round(delay * 1.5), maxDelay);
 
     try {
-      const result = await rpc.getTransaction(txHash);
-      if (result.status === SorobanRpc.Api.GetTransactionStatus.SUCCESS) {
+      const result = await server.getTransaction(txHash);
+      if (result.status === rpc.Api.GetTransactionStatus.SUCCESS) {
         onStatus?.({ step: 'confirming', status: 'done', txHash });
         onStatus?.({ step: 'done',       status: 'done', txHash });
         return txHash;
       }
-      if (result.status === SorobanRpc.Api.GetTransactionStatus.FAILED) {
+      if (result.status === rpc.Api.GetTransactionStatus.FAILED) {
         const msg = `Transaction failed: ${txHash}`;
         onStatus?.({ step: 'confirming', status: 'error', txHash, error: msg });
         throw new Error(msg);
@@ -208,7 +285,7 @@ export async function waitForConfirmation(
 }
 
 async function simulateCall(method: string, args: xdr.ScVal[]): Promise<any> {
-  const rpc = getRpc();
+  const server = getRpc();
   const contract = new Contract(CONTRACT_ID);
   const { Keypair } = await import('@stellar/stellar-sdk');
   const dummy = Keypair.random();
@@ -226,11 +303,11 @@ async function simulateCall(method: string, args: xdr.ScVal[]): Promise<any> {
     .setTimeout(30)
     .build();
 
-  const simulation = await rpc.simulateTransaction(tx);
-  if (SorobanRpc.Api.isSimulationError(simulation)) {
+  const simulation = await server.simulateTransaction(tx);
+  if (rpc.Api.isSimulationError(simulation)) {
     throw new Error(`Read error: ${simulation.error}`);
   }
-  if (SorobanRpc.Api.isSimulationSuccess(simulation) && simulation.result) {
+  if (rpc.Api.isSimulationSuccess(simulation) && simulation.result) {
     return scValToNative(simulation.result.retval);
   }
   return null;

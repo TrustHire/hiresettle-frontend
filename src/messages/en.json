@@ -44,156 +44,36 @@
       "noTrust": { "label": "No trust needed", "sub": "Contract enforces rules" }
     }
   },
-  "engagement": {
-    "status": {
-      "Active": "Active",
-      "Completed": "Completed",
-      "Cancelled": "Cancelled",
-      "ReplacementRequested": "Replacement requested"
-    },
-    "roles": {
-      "company": "Company",
-      "recruiter": "Recruiter",
-      "arbiter": "Arbiter",
-      "observer": "Observer"
-    },
-    "detail": {
-      "notFound": "Engagement not found.",
-      "backToList": "Back to engagements",
-      "allEngagements": "All engagements",
-      "loadFailed": "Failed to load engagement",
-      "loadFailedBody": "An unexpected error occurred while loading this engagement.",
-      "retry": "Retry",
-      "created": "Created {time}",
-      "archive": "Archive",
-      "unarchive": "Unarchive",
-      "archiveTitle": "Archive this engagement",
-      "unarchiveTitle": "Restore this engagement",
-      "clone": "Clone",
-      "cloneTitle": "Clone this engagement",
-      "share": "Share",
-      "shareTitle": "Share a link or QR code for this engagement",
-      "print": "Print statement",
-      "printTitle": "Print or save this engagement statement as PDF",
-      "sync": "Sync",
-      "milestones": "Milestones"
-    },
-    "statement": {
-      "eyebrow": "HireSettle · Finance statement",
-      "title": "Engagement statement",
-      "generated": "Generated",
-      "parties": "Parties",
-      "jobDetails": "Job details",
-      "role": "Role",
-      "location": "Location",
-      "salaryRange": "Salary range",
-      "engagementStatus": "Engagement status",
-      "created": "Created",
-      "totalEscrowed": "Total escrowed",
-      "released": "Released",
-      "remaining": "Remaining",
-      "milestonePayouts": "Milestone payouts",
-      "milestone": "Milestone",
-      "payout": "Payout (USDC)",
-      "releaseDate": "Release date",
-      "transaction": "Transaction",
-      "planned": "Planned",
-      "notReleased": "Not released"
-    },
-    "replacement": {
-      "title": "Replacement candidate requested",
-      "body": "The placed candidate left before the 90-day retention period. The placement milestone has been reset.",
-      "recruiterHint": "Submit proof for your replacement candidate when ready.",
-      "waitingHint": "Waiting for the recruiter to submit proof for a replacement candidate.",
-      "request": "Request replacement",
-      "toastTitle": "Replacement requested",
-      "toastBody": "The recruiter has been notified to submit proof for the replacement candidate.",
-      "viewOnExplorer": "View on explorer"
-    }
-  },
-  "milestone": {
-    "status": {
-      "Locked": "Locked",
-      "Pending": "Pending",
-      "ProofSubmitted": "Proof submitted",
-      "Confirmed": "Confirmed",
-      "Disputed": "Disputed",
-      "Resolved": "Resolved"
-    },
-    "kind": {
-      "Placement": "Placement",
-      "Retention": "Retention"
-    },
-    "timerFailed": "Failed to load timer. Retry",
-    "processing": "Processing…",
-    "released": "✓ ${amount} USDC released",
-    "disputeReason": "Dispute reason",
-    "arbiterRationale": "Arbiter rationale",
-    "proof": {
-      "label": "Proof:",
-      "unknownType": "unknown type",
-      "unsafeWarning": "Executable or unrecognized file type — open with caution.",
-      "unsafeConfirm": "This proof is an executable or unrecognized file type. Only open files you trust. Open it anyway?"
-    },
-    "actions": {
-      "unlock": "Unlock milestone",
-      "submitProof": "Submit proof",
-      "confirm": "Confirm & release",
-      "dispute": "Dispute",
-      "approve": "Approve — release payment",
-      "reject": "Reject — reset proof"
-    },
-    "disputeModal": {
-      "title": "Dispute milestone",
-      "body": "Explain why you are disputing “{name}”. The arbiter and recruiter will see this.",
-      "placeholder": "Describe the issue with the submitted proof…",
-      "submit": "Raise dispute"
-    },
-    "resolveModal": {
-      "approveTitle": "Approve milestone",
-      "rejectTitle": "Reject milestone",
-      "body": "Provide a written rationale for your decision on “{name}”. Both parties will see this explanation.",
-      "placeholder": "Explain your reasoning for this resolution decision…",
-      "approveSubmit": "Approve & release",
-      "rejectSubmit": "Reject & reset"
-    },
-    "minChars": "{count}/{min} characters minimum",
-    "cancel": "Cancel",
-    "calendar": {
-      "add": "Add to calendar",
-      "downloadIcs": "Download .ics file",
-      "google": "Google Calendar"
-    },
-    "countdown": {
-      "ready": "Ready to unlock",
-      "daysRemaining": {
-        "one": "{count} day remaining",
-        "other": "{count} days remaining"
-      },
-      "remaining": "{duration} remaining",
-      "units": {
-        "weeks": "{value}w",
-        "days": "{value}d",
-        "hours": "{value}h",
-        "minutes": "{value}m",
-        "seconds": "{value}s"
-      }
-    },
-    "proofForm": {
-      "uploadLabel": "Upload proof file",
-      "dropPrompt": "Drag & drop a file, or",
-      "browse": "browse",
-      "hint": "Any file type · pinned via backend",
-      "uploadFailed": "Upload failed",
-      "dismissError": "Dismiss error",
-      "manualLabel": "Or enter a hash / URL manually",
-      "manualPlaceholder": "ipfs://Qm… or https://…",
-      "submit": "Submit proof",
-      "cancel": "Cancel",
-      "removeFile": "Remove file and upload a different one",
-      "unknownType": "unknown type",
-      "unsafeConfirm": "\"{fileName}\" is an executable or unrecognized file type ({fileType}). Only open files you trust. Open it anyway?",
-      "unsafeWarning": "This looks like an executable or unrecognized file. Open it only if you trust the source."
-    }
+  "txErrors": {
+    "unknownCode": "The contract rejected this transaction (error #{code}).",
+    "insufficientBalance": "Insufficient USDC balance.",
+    "trustlineMissing": "This account has no USDC trustline. Add one and try again.",
+    "accountMissing": "This Stellar account doesn't exist yet. Fund it and try again.",
+    "allowance": "The contract isn't allowed to move these funds.",
+    "balanceDeauthorized": "This account's USDC balance is frozen by the issuer.",
+    "milestoneLocked": "This milestone is still locked. The retention window hasn't elapsed yet.",
+    "milestoneNotLocked": "This milestone has already been unlocked.",
+    "milestoneNotPending": "Proof has already been submitted for this milestone.",
+    "milestoneNotDisputed": "This milestone isn't in dispute.",
+    "disputeNeedsProof": "You can only dispute a milestone after proof has been submitted.",
+    "disputeWindowClosed": "The dispute window for this milestone has closed.",
+    "previousMilestoneNotComplete": "Complete the previous milestone first.",
+    "milestoneOnHold": "This milestone is on hold.",
+    "invalidMilestone": "This milestone doesn't exist.",
+    "placementNotConfirmed": "Placement isn't confirmed yet. Cancel the engagement instead.",
+    "replacementLimitReached": "No more replacements are allowed for this engagement.",
+    "resubmitTooSoon": "Please wait before submitting proof again.",
+    "percentagesSum": "Milestone percentages must add up to 100.",
+    "engagementExists": "An engagement with this ID already exists.",
+    "engagementNotFound": "This engagement wasn't found on-chain.",
+    "engagementNotActive": "This engagement is no longer active.",
+    "paused": "This engagement is paused. Try again later.",
+    "unauthorized": "Your account isn't allowed to perform this action.",
+    "onlyCompany": "Only the company can perform this action.",
+    "onlyCompanyConfirm": "Only the company can confirm this milestone.",
+    "onlyCompanyDispute": "Only the company can dispute this milestone.",
+    "onlyRecruiter": "Only the recruiter can submit proof for this milestone.",
+    "onlyArbiter": "Only the arbiter can resolve this dispute.",
+    "walletMismatch": "Freighter is on account {current}. Switch back to {expected} or sign in again."
   }
 }

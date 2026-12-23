@@ -1,14 +1,23 @@
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
+import { buildCsp, generateNonce } from './lib/security/csp';
 
 const PUBLIC_PATHS = ['/auth/login'];
+
+/**
+ * Static files served from `public/`. They live at the site root (e.g. `/sw.js`),
+ * so they must never be redirected to the login page: the browser needs them
+ * before anyone is signed in (PWA manifest, service worker registration, icons).
+ * Keep in sync with the matcher below.
+ */
+export const PUBLIC_FILES = ['/manifest.json', '/sw.js', '/favicon.svg', '/robots.txt'];
 
 /**
  * Decode the `exp` claim from a JWT without verifying the signature.
  * Safe for edge runtime — uses only built-ins.
  * Returns the expiry timestamp in seconds, or null when it cannot be read.
  */
-function getJwtExp(token: string): number | null {
+export function getJwtExp(token: string): number | null {
   try {
     const parts = token.split('.');
     if (parts.length !== 3) return null;
@@ -21,10 +30,27 @@ function getJwtExp(token: string): number | null {
 }
 
 export function middleware(request: NextRequest) {
+  // Per-request nonce for the Content Security Policy. Next.js reads the CSP
+  // from the request headers and applies the nonce to its own scripts; the root
+  // layout reads `x-nonce` for the app's inline scripts.
+  const nonce = generateNonce();
+  const csp = buildCsp(nonce);
+
+  const requestHeaders = new Headers(request.headers);
+  requestHeaders.set('x-nonce', nonce);
+  requestHeaders.set('Content-Security-Policy', csp);
+
+  const response = authGate(request, requestHeaders);
+  response.headers.set('Content-Security-Policy', csp);
+  return response;
+}
+
+function authGate(request: NextRequest, requestHeaders: Headers): NextResponse {
   const { pathname } = request.nextUrl;
+  const next = () => NextResponse.next({ request: { headers: requestHeaders } });
 
   // Always allow public paths through
-  if (PUBLIC_PATHS.some((p) => pathname.startsWith(p))) return NextResponse.next();
+  if (PUBLIC_PATHS.some((p) => pathname.startsWith(p))) return next();
 
   const token = request.cookies.get('hiresettle_token')?.value;
 
@@ -52,13 +78,10 @@ export function middleware(request: NextRequest) {
     }
   }
 
-  return NextResponse.next();
+  return next();
 }
 
 export const config = {
-  // PWA icons and the manifest must load without a session (install prompts,
-  // iOS home-screen icon), so they bypass the auth redirect.
-  matcher: [
-    '/((?!_next/static|_next/image|favicon|icon-|apple-touch-icon|manifest.json|public).*)',
-  ],
+  // Files in `public/` are served from `/`, so they are excluded by name here.
+  matcher: ['/((?!_next/static|_next/image|favicon|manifest\\.json|sw\\.js|robots\\.txt).*)'],
 };
