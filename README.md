@@ -77,6 +77,14 @@ Soroban actions use `useTxProgress()` with `TxProgressModal`. The modal keeps th
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the frontend, backend,
 Freighter, Soroban RPC, contract, IPFS, and synchronization boundaries.
 
+Contributor guides:
+
+- [docs/DATA_FETCHING.md](docs/DATA_FETCHING.md) — TanStack Query keys,
+  invalidation after transactions, polling, and error handling.
+- [docs/I18N.md](docs/I18N.md) — adding translations and new languages.
+- [docs/ENVIRONMENT.md](docs/ENVIRONMENT.md) — every environment variable,
+  with defaults and testnet/mainnet values.
+
 ---
 
 ## Project Structure
@@ -224,6 +232,8 @@ The test command starts the app with its E2E-only wallet and contract mocks. The
 ## Environment Variables
 
 Copy `.env.example` to `.env.local`, then set each value for the target environment.
+See [docs/ENVIRONMENT.md](docs/ENVIRONMENT.md) for the full reference: which
+variables are required, their defaults, and testnet and mainnet examples.
 
 | Variable | Description |
 |---|---|
@@ -233,6 +243,8 @@ Copy `.env.example` to `.env.local`, then set each value for the target environm
 | `NEXT_PUBLIC_USDC_ADDRESS` | USDC Stellar Asset Contract (SAC) address used when creating engagements. |
 | `NEXT_PUBLIC_STELLAR_RPC_URL` | Soroban RPC endpoint used to prepare, submit, and inspect contract transactions. |
 | `NEXT_PUBLIC_HORIZON_URL` | Horizon endpoint allowed for app requests and Stellar network access. |
+| `NEXT_PUBLIC_USDC_ISSUER` | Classic USDC issuer (`G…`) used to check and add the USDC trustline. |
+| `NEXT_PUBLIC_FRIENDBOT_URL` | Friendbot endpoint for the testnet "Fund with Friendbot" helper. |
 | `NEXT_PUBLIC_LEDGERS_PER_DAY` | Estimated ledgers per day used to convert ledger-based retention periods into UI dates and countdowns. |
 | `NEXT_PUBLIC_IPFS_GATEWAY` | Public IPFS gateway used to preview proof files, with or without a trailing slash. |
 | `IPFS_PINNING_SERVICE` | Server-side proof-pinning provider: `pinata` or `web3storage`. |
